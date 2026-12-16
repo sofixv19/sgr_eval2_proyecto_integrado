@@ -19,4 +19,5 @@ urlpatterns = [
     path('organizacion/', include('organizacion.urls')),
     path('auditoria/', include('comun.urls')),   # v2.1: auditoría (RF-036)
     path('territorio/', include('territorio.urls')),   # v3.0
+    path('movil/', include('movil.urls')),   # v3.2: app móvil del Tubo
 ]

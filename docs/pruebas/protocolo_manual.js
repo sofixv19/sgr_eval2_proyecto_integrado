@@ -92,12 +92,13 @@ await caso('CP-MAN-07',async()=>{const [c,p]=await nueva();await entrar(p,'funci
   const caja=await p.$('input[aria-label="Buscar vecino por RUT o nombre"]');await caja.type('Rosa',{delay:40});await p.waitForTimeout(800);
   await p.screenshot({path:EV+'MAN-07_autocompletar.png'});await p.click('.autocompletar-lista button');
   const sel=await p.inputValue('#id_vecino');if(!sel)throw new Error('autocompletar no eligió vecino');
-  await p.check('#id_ingresar_al_tubo');await Promise.all([p.waitForLoadState('load'),p.click('form:not([action$="/salir/"]) button[type=submit]')]);await p.waitForTimeout(300);
-  if(!p.url().includes('/gestion/agenda/nuevo/'))throw new Error('no fue al Tubo: '+p.url());const rut=await p.inputValue('#id_rut_solicitante');
-  if(!(await p.inputValue('#id_territorio')))throw new Error('el territorio no se completó desde el vecino');
-  await p.fill('#id_fecha_compromiso',local(Date.now()+5*864e5));
-  await Promise.all([p.waitForLoadState('load'),p.click('form:not([action$="/salir/"]) button[type=submit]')]);await p.screenshot({path:EV+'MAN-07_ingreso_al_tubo.png'});
-  const creado=(await p.textContent('body')).includes('agregado a la agenda colectiva');await c.close();if(!creado)throw new Error('el compromiso no se creó');
+  await p.check('#id_ingresar_al_tubo');await p.fill('#id_fecha_tubo',local(Date.now()+5*864e5));
+  await Promise.all([p.waitForLoadState('load'),p.click('form:not([action$="/salir/"]) button[type=submit]')]);await p.waitForTimeout(300);
+  // v3.1: el compromiso se crea al guardar el registro (INC-19); el mensaje trae su código.
+  const msj=(await p.textContent('body')).match(/También quedó en el Tubo como (AC-\d+)/);await p.screenshot({path:EV+'MAN-07_ingreso_al_tubo.png'});
+  if(!msj)throw new Error('el compromiso no se creó');await p.goto(URL+'/gestion/agenda/?q='+msj[1]);
+  const fila=await p.$('#tabla-tubo [data-buscar]');if(!fila)throw new Error('el compromiso no aparece en el Tubo');
+  const rut=((await fila.getAttribute('data-buscar')).match(/\d{1,2}\.\d{3}\.\d{3}-[\dkK]/)||[''])[0];await c.close();
   if(!rut)throw new Error('sin RUT del solicitante');globalThis.RUT=rut;return `Gestión social registrada con el vecino elegido por autocompletar; ingresó al Tubo con RUT ${rut}.`;});
 
 await caso('CP-MAN-08',async()=>{const [c,p]=await nueva();await entrar(p,'delegado.rural');await p.goto(URL+'/gestion/agenda/');

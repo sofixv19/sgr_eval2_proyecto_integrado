@@ -4,7 +4,7 @@
 {% block titulo %}Dashboard{% endblock %}
 
 {% block contenido %}
-<p class="text-uppercase small eyebrow mb-2">Versión 3.0 · avance y cumplimiento</p>
+<p class="text-uppercase small eyebrow mb-2">Versión 3.1 · avance, cumplimiento y seguimiento</p>
 <h1 class="h2 mb-1">Dashboard</h1>
 <p class="text-muted mb-3">{% if periodo %}{{ periodo }} · {% endif %}{% if desde %}del {{ desde|date:"d/m/Y" }} al {{ hasta|date:"d/m/Y" }}{% endif %}. Solo cuentan para el cumplimiento los registros aprobados.</p>
 
@@ -24,21 +24,23 @@
     </div>
 </form>
 
-<div class="row g-3 mb-4">
-    <div class="col-6 col-lg-3"><div class="dash-stat dash-tono-marca"><div><div class="dash-stat-valor">{{ indicadores.registros }}</div><div class="dash-stat-label">Registros en el rango</div></div></div></div>
-    <div class="col-6 col-lg-3"><div class="dash-stat dash-tono-verde"><div><div class="dash-stat-valor">{{ indicadores.aprobados }}</div><div class="dash-stat-label">Aprobados ({{ indicadores.pct_aprobados }} %)</div></div></div></div>
-    <div class="col-6 col-lg-3"><div class="dash-stat dash-tono-ambar"><div><div class="dash-stat-valor">{{ indicadores.compromisos_abiertos }}</div><div class="dash-stat-label">Compromisos abiertos en el Tubo</div></div></div></div>
-    <div class="col-6 col-lg-3"><div class="dash-stat dash-tono-marca"><div><div class="dash-stat-valor">{{ indicadores.vencidos }}</div><div class="dash-stat-label">Compromisos vencidos</div></div></div></div>
+<div class="row row-cols-2 row-cols-md-3 row-cols-xl-5 g-3 mb-4 dash-kpis">
+    <div class="col"><div class="dash-stat dash-tono-marca"><div><div class="dash-stat-valor">{{ indicadores.registros }}</div><div class="dash-stat-label">Registros en el rango</div></div></div></div>
+    <div class="col"><div class="dash-stat dash-tono-verde"><div><div class="dash-stat-valor">{{ indicadores.aprobados }}</div><div class="dash-stat-label">Aprobados ({{ indicadores.pct_aprobados }} %)</div></div></div></div>
+    <div class="col"><div class="dash-stat dash-tono-ambar"><div><div class="dash-stat-valor">{{ indicadores.pendientes }}</div><div class="dash-stat-label">Pendientes de validar</div></div></div></div>
+    <div class="col"><div class="dash-stat dash-tono-marca"><div><div class="dash-stat-valor">{{ indicadores.observados }}</div><div class="dash-stat-label">Rechazados o con antecedentes pedidos</div></div></div></div>
+    <div class="col"><div class="dash-stat dash-tono-verde"><div><div class="dash-stat-valor">{{ indicadores.promedio }} %</div><div class="dash-stat-label">Cumplimiento promedio{% if indicadores.en_rojo %} · {{ indicadores.en_rojo }} en rojo{% endif %}</div></div></div></div>
+    <div class="col"><div class="dash-stat dash-tono-marca"><div><div class="dash-stat-valor">{{ indicadores.sociales }}</div><div class="dash-stat-label">Gestiones sociales</div></div></div></div>
+    <div class="col"><div class="dash-stat dash-tono-ambar"><div><div class="dash-stat-valor">{{ indicadores.compromisos_abiertos }}</div><div class="dash-stat-label">Compromisos abiertos en el Tubo</div></div></div></div>
+    <div class="col"><div class="dash-stat dash-tono-marca"><div><div class="dash-stat-valor">{{ indicadores.vencidos }}</div><div class="dash-stat-label">Compromisos vencidos</div></div></div></div>
+    <div class="col"><div class="dash-stat dash-tono-ambar"><div><div class="dash-stat-valor">{{ indicadores.cartas_en_proceso }}</div><div class="dash-stat-label">Cartas en proceso</div></div></div></div>
+    <div class="col"><div class="dash-stat dash-tono-verde"><div><div class="dash-stat-valor">{{ graficos.por_funcionario.esperado }} %</div><div class="dash-stat-label">Avance esperado a la fecha</div></div></div></div>
 </div>
 
 <div class="row g-3 mb-3">
     <div class="col-lg-7"><div class="dash-card h-100">
         <div class="dash-card-cabecera"><div><h2 class="dash-card-titulo">Cumplimiento por funcionario</h2><div class="dash-card-sub">% ponderado de sus metas · esperado a la fecha: {{ graficos.por_funcionario.esperado }} % · color = semáforo</div></div></div>
         <div class="grafico" style="height: {% widthratio resultados|length 1 38 %}px; min-height: 160px;"><canvas id="g-funcionarios" role="img" aria-label="Cumplimiento por funcionario"></canvas></div>
-        <table class="table table-sm small mt-2 mb-0 dash-tabla">
-            <thead><tr><th>Funcionario</th><th class="text-end">Cumplimiento</th><th>Semáforo</th></tr></thead>
-            <tbody>{% for r in resultados %}<tr><td>{{ r.funcionario.nombre }}</td><td class="text-end">{{ r.cumplimiento }} %</td><td><span class="semaforo semaforo-{{ r.color }}">{% if r.color == "verde" %}● Al día{% elif r.color == "ambar" %}▲ Atención{% elif r.color == "rojo" %}■ Bajo{% else %}Sin metas{% endif %}</span></td></tr>{% empty %}<tr><td colspan="3" class="text-muted">Sin funcionarios en el filtro.</td></tr>{% endfor %}</tbody>
-        </table>
     </div></div>
     <div class="col-lg-5"><div class="dash-card h-100">
         <div class="dash-card-cabecera"><div><h2 class="dash-card-titulo">Tendencia semanal</h2><div class="dash-card-sub">Registros ingresados y aprobados por semana</div></div></div>
@@ -66,10 +68,75 @@
         <div class="grafico" style="height: 240px;"><canvas id="g-validacion" role="img" aria-label="Registros por estado de verificación"></canvas></div>
     </div></div>
 </div>
+
+<div class="dash-card mb-3">
+    <div class="dash-card-cabecera"><div><h2 class="dash-card-titulo">Detalle por funcionario</h2><div class="dash-card-sub">Registros del rango, verificación, Tubo y días desde su último registro</div></div></div>
+    <div class="table-responsive"><table class="table table-sm small mb-0 dash-tabla align-middle">
+        <thead><tr><th>Funcionario</th><th>Delegación · cargo</th><th class="text-end">Registros</th><th class="text-end">Aprobados</th><th class="text-end">Pendientes</th><th class="text-end">Observados</th><th class="text-end">Sociales</th><th class="text-end">Tubo abiertos</th><th class="text-end">Vencidos</th><th>Último registro</th><th class="text-end">Cumplimiento</th><th>Semáforo</th></tr></thead>
+        <tbody>{% for f in detalle %}<tr>
+            <td>{{ f.resultado.funcionario.nombre }}</td>
+            <td class="text-muted">{{ f.resultado.funcionario.delegacion }} · {{ f.resultado.funcionario.cargo.nombre_cargo }}</td>
+            <td class="text-end">{{ f.total }}</td><td class="text-end">{{ f.aprobados }}</td><td class="text-end">{{ f.pendientes }}</td>
+            <td class="text-end">{{ f.observados }}</td><td class="text-end">{{ f.sociales }}</td><td class="text-end">{{ f.abiertos }}</td>
+            <td class="text-end">{% if f.vencidos %}<strong class="text-danger">{{ f.vencidos }}</strong>{% else %}0{% endif %}</td>
+            <td>{% if f.ultimo %}{{ f.ultimo|date:"d/m/Y" }} <span class="text-muted">({% if f.dias_sin_registro == 0 %}hoy{% else %}hace {{ f.dias_sin_registro }} día{{ f.dias_sin_registro|pluralize }}{% endif %})</span>{% else %}<span class="text-muted">Sin registros</span>{% endif %}</td>
+            <td class="text-end">{{ f.resultado.cumplimiento }} %</td>
+            <td><span class="semaforo semaforo-{{ f.resultado.color }}">{% if f.resultado.color == "verde" %}● Al día{% elif f.resultado.color == "ambar" %}▲ Atención{% elif f.resultado.color == "rojo" %}■ Bajo{% else %}Sin metas{% endif %}</span></td>
+        </tr>{% empty %}<tr><td colspan="12" class="text-muted">Sin funcionarios en el filtro.</td></tr>{% endfor %}</tbody>
+    </table></div>
+</div>
+
+{% if resumen_delegaciones %}
+<div class="dash-card mb-3">
+    <div class="dash-card-cabecera"><div><h2 class="dash-card-titulo">Resumen por delegación</h2><div class="dash-card-sub">Comparación de las delegaciones en el mismo rango</div></div></div>
+    <div class="table-responsive"><table class="table table-sm small mb-0 dash-tabla align-middle">
+        <thead><tr><th>Delegación</th><th class="text-end">Funcionarios</th><th class="text-end">Registros</th><th class="text-end">Aprobados</th><th class="text-end">Pendientes</th><th class="text-end">Tubo abiertos</th><th class="text-end">Vencidos</th><th class="text-end">Cumplimiento</th><th>Semáforo</th></tr></thead>
+        <tbody>{% for d in resumen_delegaciones %}<tr>
+            <td>{{ d.delegacion }}</td><td class="text-end">{{ d.funcionarios }}</td><td class="text-end">{{ d.total }}</td><td class="text-end">{{ d.aprobados }}</td>
+            <td class="text-end">{{ d.pendientes }}</td><td class="text-end">{{ d.abiertos }}</td>
+            <td class="text-end">{% if d.vencidos %}<strong class="text-danger">{{ d.vencidos }}</strong>{% else %}0{% endif %}</td>
+            <td class="text-end">{{ d.cumplimiento }} %</td>
+            <td><span class="semaforo semaforo-{{ d.color }}">{% if d.color == "verde" %}● Al día{% elif d.color == "ambar" %}▲ Atención{% elif d.color == "rojo" %}■ Bajo{% else %}Sin metas{% endif %}</span></td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+</div>
+{% endif %}
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-6"><div class="dash-card h-100">
+        <div class="dash-card-cabecera"><div><h2 class="dash-card-titulo">Registros por ítem</h2><div class="dash-card-sub">Total ingresado y aprobado por categoría medida</div></div></div>
+        <div class="grafico" style="height: {% widthratio graficos.categorias.etiquetas|length 1 34 %}px; min-height: 200px;"><canvas id="g-categorias" role="img" aria-label="Registros por ítem"></canvas></div>
+    </div></div>
+    <div class="col-lg-6"><div class="dash-card h-100">
+        <div class="dash-card-cabecera"><div><h2 class="dash-card-titulo">Gestiones sociales por tipo de atención</h2></div></div>
+        {% if graficos.atencion.etiquetas %}<div class="grafico" style="height: {% widthratio graficos.atencion.etiquetas|length 1 34 %}px; min-height: 200px;"><canvas id="g-atencion" role="img" aria-label="Gestiones sociales por tipo de atención"></canvas></div>
+        {% else %}<p class="text-muted small mb-0">No hay gestiones sociales en el rango.</p>{% endif %}
+    </div></div>
+    <div class="col-lg-6"><div class="dash-card h-100">
+        <div class="dash-card-cabecera"><div><h2 class="dash-card-titulo">Tubo de cartas por estado</h2></div></div>
+        <div class="grafico" style="height: 220px;"><canvas id="g-cartas" role="img" aria-label="Cartas por estado"></canvas></div>
+    </div></div>
+    <div class="col-lg-6"><div class="dash-card h-100">
+        <div class="dash-card-cabecera"><div><h2 class="dash-card-titulo">Compromisos que requieren atención</h2><div class="dash-card-sub">Vencidos y próximos a vencer del Tubo</div></div></div>
+        <ul class="list-unstyled small mb-0">
+            {% for c in vencidos_lista %}<li class="d-flex justify-content-between border-bottom py-1"><span><a href="{{ c.get_absolute_url }}">{{ c.codigo }}</a> · {{ c.descripcion|truncatechars:48 }} <span class="text-muted">({{ c.responsable.nombre }})</span></span><span class="semaforo semaforo-rojo text-nowrap">■ Venció {{ c.fecha_compromiso|date:"d/m" }}</span></li>{% endfor %}
+            {% for c in por_vencer %}<li class="d-flex justify-content-between border-bottom py-1"><span><a href="{{ c.get_absolute_url }}">{{ c.codigo }}</a> · {{ c.descripcion|truncatechars:48 }} <span class="text-muted">({{ c.responsable.nombre }})</span></span><span class="semaforo semaforo-ambar text-nowrap">▲ {{ c.fecha_compromiso|date:"d/m" }}</span></li>{% endfor %}
+            {% if not vencidos_lista and not por_vencer %}<li class="text-muted">No hay compromisos abiertos.</li>{% endif %}
+        </ul>
+    </div></div>
+</div>
+
+<div class="dash-card mb-3">
+    <div class="dash-card-cabecera"><div><h2 class="dash-card-titulo">Últimos registros</h2><div class="dash-card-sub">Los 8 más recientes del rango</div></div></div>
+    <div class="table-responsive"><table class="table table-sm small mb-0 dash-tabla align-middle">
+        <thead><tr><th>Código</th><th>Fecha</th><th>Funcionario</th><th>Ítem</th><th>Descripción</th><th>Verificación</th></tr></thead>
+        <tbody>{% for a in ultimos %}<tr><td><a href="{% url 'gestion:detalle' a.id %}">{{ a.codigo }}</a></td><td>{{ a.fecha|date:"d/m/Y" }}</td><td>{{ a.funcionario.nombre }}</td><td>{{ a.categoria.nombre|default:"—" }}</td><td>{{ a.descripcion|truncatechars:60 }}</td><td>{{ a.get_estado_validacion_display }}</td></tr>{% empty %}<tr><td colspan="6" class="text-muted">Sin registros en el rango.</td></tr>{% endfor %}</tbody>
+    </table></div>
+</div>
 {{ graficos|json_script:"datos-graficos" }}
 {% endblock %}
 
 {% block extra_js %}
 <script src="{% static 'js/chart.umd.min.js' %}"></script>
-<script src="{% static 'js/dashboard.js' %}" defer></script>
+<script src="{% static 'js/dashboard.js' %}?v={{ sgr_version }}" defer></script>
 {% endblock %}

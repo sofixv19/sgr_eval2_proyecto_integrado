@@ -155,13 +155,18 @@ class PerfilesTests(EscenarioBase):
         self.assertNotIn(self.centro, respuesta.context['form'].fields['delegacion'].queryset)
 
     def test_cp_perf_008_panel_distinto_por_rol(self):
-        """CP-PERF-008: Cada rol ve una portada distinta (Funcionario, Delegado y Coordinador)."""
+        """CP-PERF-008: Cada rol ve una portada distinta (Funcionario, Delegado y Coordinador); el Coordinador ve las metas."""
         casos = [(self.ana, 'Mis metas del período'), (self.delegado_rural, 'Evidencias pendientes'),
                  (self.coordinador, 'Coordinación de delegaciones')]
         for quien, texto in casos:
             with self.subTest(texto=texto):
                 self.entrar(quien)
                 self.assertContains(self.client.get(reverse('delegaciones:inicio')), texto)
+        # v3.0.1: el Coordinador tiene a mano las metas de todas las delegaciones, en solo lectura.
+        self.entrar(self.coordinador)
+        self.assertContains(self.client.get(reverse('delegaciones:inicio')), reverse('organizacion:metas'))
+        self.assertEqual(self.client.get(reverse('organizacion:metas')).status_code, 200)
+        self.assertEqual(self.client.get(reverse('organizacion:meta_crear')).status_code, 403)
 
     def test_cp_perf_009_cuenta_del_funcionario(self):
         """CP-PERF-009: Las credenciales generadas permiten entrar y, al desactivar al funcionario, su cuenta se bloquea."""

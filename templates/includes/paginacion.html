@@ -1,0 +1,8 @@
+{# v3.1: navegación entre páginas de una lista larga. Conserva los filtros. #}
+<div data-paginacion>{% if pagina.has_other_pages %}
+<nav class="paginacion d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 small" aria-label="Páginas de la lista">
+    {% if pagina.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?{% if parametros %}{{ parametros }}&amp;{% endif %}pagina={{ pagina.previous_page_number }}">&larr; Anterior</a>{% else %}<span></span>{% endif %}
+    <span class="text-muted">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }} · registros {{ pagina.start_index }} a {{ pagina.end_index }} de {{ pagina.paginator.count }}</span>
+    {% if pagina.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?{% if parametros %}{{ parametros }}&amp;{% endif %}pagina={{ pagina.next_page_number }}">Siguiente &rarr;</a>{% else %}<span></span>{% endif %}
+</nav>
+{% endif %}</div>

@@ -1,0 +1,49 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#920000">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="SGR Móvil">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>{% block titulo %}SGR Móvil{% endblock %}</title>
+    <link rel="manifest" href="{% url 'movil:manifest' %}">
+    <link rel="icon" href="{% static 'movil/icono-192.png' %}">
+    <link rel="apple-touch-icon" href="{% static 'movil/icono-180.png' %}">
+    <link rel="stylesheet" href="{% static 'css/bootstrap.min.css' %}">
+    <link rel="stylesheet" href="{% static 'movil/movil.css' %}?v={{ sgr_version }}">
+</head>
+<body class="movil" data-sw="{% url 'movil:service_worker' %}" data-alcance="{% url 'movil:inicio' %}">
+    <header class="movil-cabecera">
+        {% block cabecera %}
+        <div class="movil-marca">
+            <img src="{% static 'movil/icono-192.png' %}" alt="" width="34" height="34">
+            <div>
+                <div class="movil-titulo">SGR Móvil</div>
+                <div class="movil-sub">{{ user.get_full_name|default:user.get_username }} · {{ rol_usuario|default:"Sin rol" }}</div>
+            </div>
+        </div>
+        <button type="button" class="movil-instalar" data-instalar hidden>Instalar</button>
+        {% endblock %}
+    </header>
+
+    {% if messages %}
+    <div class="movil-mensajes" aria-live="polite">
+        {% for message in messages %}<div class="movil-alerta movil-alerta-{{ message.level_tag|default:'success' }}" role="status">{{ message }}</div>{% endfor %}
+    </div>
+    {% endif %}
+    <div class="movil-offline" data-offline hidden>Sin conexión: los cambios se podrán guardar cuando vuelva la señal.</div>
+
+    <main class="movil-contenido">{% block contenido %}{% endblock %}</main>
+
+    <nav class="movil-nav" aria-label="Navegación de la app">
+        <a href="{% url 'movil:inicio' %}?ver=mios" class="{% if seccion == 'mios' %}activo{% endif %}"><span aria-hidden="true">&#9776;</span>Mi Tubo</a>
+        <a href="{% url 'movil:inicio' %}?ver=equipo" class="{% if seccion == 'equipo' %}activo{% endif %}"><span aria-hidden="true">&#9673;</span>Equipo</a>
+        {% if perms.gestion.add_compromiso %}<a href="{% url 'movil:compromiso_nuevo' %}" class="{% if seccion == 'nuevo' %}activo{% endif %}"><span aria-hidden="true">&#43;</span>Nuevo</a>{% endif %}
+        <a href="{% url 'delegaciones:inicio' %}"><span aria-hidden="true">&#8599;</span>Sitio web</a>
+    </nav>
+    <script src="{% static 'movil/movil.js' %}?v={{ sgr_version }}" defer></script>
+</body>
+</html>

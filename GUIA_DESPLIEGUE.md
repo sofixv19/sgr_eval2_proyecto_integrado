@@ -243,7 +243,7 @@ ls logs/correos/          # un archivo .log por correo
 cat logs/correos/*.log    # ahí está el enlace para restablecer la contraseña
 ```
 
-Para enviarlos de verdad, se agregan al `.env` del servidor las variables `EMAIL_*` indicadas en `.env.example` (por ejemplo, Gmail con una contraseña de aplicación) y se reinicia el servicio. **La contraseña del correo va solo en el `.env` del servidor, nunca en GitHub.**
+Para enviarlos de verdad con Gmail: activar la verificación en dos pasos de la cuenta, crear una **contraseña de aplicación** (myaccount.google.com/apppasswords) y ejecutar desde el PC `bash configurar_correo.sh`, que la pide por teclado, la guarda solo en el `.env` del servidor y envía un correo de prueba. También se pueden agregar a mano al `.env` del servidor las variables `EMAIL_*` indicadas en `.env.example` (por ejemplo, Gmail con una contraseña de aplicación) y se reinicia el servicio. **La contraseña del correo va solo en el `.env` del servidor, nunca en GitHub.**
 
 ### Respaldo y recuperación
 
@@ -266,6 +266,30 @@ python manage.py configurar_roles
 ```
 
 Recomendación: un respaldo semanal y antes de cada actualización. Las incidencias de configuración resueltas están en [`INCIDENCIAS.md`](INCIDENCIAS.md).
+
+## Capacidad: ¿se puede saturar? (versión 3.1.0)
+
+Prueba de carga hecha con **30.000 registros, 3.000 compromisos, 1.000 cartas y 66 funcionarios** (mucho más de lo que tiene hoy una delegación):
+
+| Página (Coordinador) | Antes (3.0.1) | Ahora (3.1.0) |
+|---|---|---|
+| Listado de actividades | 5,1 s · 39 MB | 0,19 s · 78 KB |
+| Dashboard | 1,3 s · 1.189 consultas | 0,8 s · 291 consultas |
+| Tubo de seguimiento | 0,6 s · 1,8 MB | 0,04 s · 81 KB |
+| Tubo de cartas (Funcionario) | 358 consultas | 14 consultas |
+
+Con **40 usuarios usando la página al mismo tiempo** no hubo errores; las páginas se atienden en orden y se demoran más, pero no se caen.
+
+Para producción real (todas las delegaciones a la vez) se recomienda:
+1. Reemplazar `runserver` por **Gunicorn con 3 procesos detrás de Nginx** (atiende varias páginas en paralelo).
+2. Una instancia **t3.small** (2 GB de memoria) si hay más de 50 personas conectadas a la vez.
+3. Programar el respaldo diario y revisar el espacio del disco una vez al mes.
+
+## Versión 3.2: app móvil
+
+- La app queda en `http://<IP>:8000/movil/` al actualizar (no requiere instalar nada más en el servidor). La migración `0012_evidencias_compromisos` crea la tabla de evidencias de compromisos.
+- Para que el teléfono la **instale como aplicación** (pantalla completa, ícono y *service worker*) el sitio debe servirse por **HTTPS** con un dominio (por ejemplo, Nginx + certificado de Let's Encrypt) y `USAR_HTTPS=True` en `.env`. Con HTTP funciona como acceso directo en el navegador.
+- Las evidencias se guardan en `media/evidencias/compromisos/`; el comando `respaldar` ya incluye toda la carpeta `media/`.
 
 ## Errores comunes
 

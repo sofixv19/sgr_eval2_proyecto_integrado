@@ -1,0 +1,21 @@
+{% extends "movil/base_movil.html" %}
+{% block titulo %}Nuevo compromiso · SGR Móvil{% endblock %}
+{% block cabecera %}
+<a href="{% url 'movil:inicio' %}" class="movil-volver" aria-label="Volver a la lista">&larr;</a>
+<div class="movil-marca"><div><div class="movil-titulo">Nuevo compromiso</div><div class="movil-sub">Queda visible para todo el equipo</div></div></div>
+{% endblock %}
+{% block contenido %}
+<form method="post" class="movil-tarjeta" novalidate>
+    {% csrf_token %}
+    {% for e in form.non_field_errors %}<div class="movil-error">{{ e }}</div>{% endfor %}
+    {% for campo in form %}
+    <div class="mb-3">
+        <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}{% if campo.field.required %} *{% endif %}</label>
+        {{ campo }}
+        {% if campo.help_text %}<div class="movil-ayuda">{{ campo.help_text }}</div>{% endif %}
+        {% for e in campo.errors %}<div class="movil-error">{{ e }}</div>{% endfor %}
+    </div>
+    {% endfor %}
+    <button type="submit" class="movil-boton movil-boton-principal w-100">Guardar compromiso</button>
+</form>
+{% endblock %}

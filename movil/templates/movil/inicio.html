@@ -1,0 +1,54 @@
+{% extends "movil/base_movil.html" %}
+{% block titulo %}Tubo de compromisos · SGR Móvil{% endblock %}
+{% block contenido %}
+<div class="movil-pestanas" role="tablist">
+    {% if tiene_perfil %}<a role="tab" href="?ver=mios" class="{% if ver == 'mios' %}activo{% endif %}">Mis compromisos</a>{% endif %}
+    <a role="tab" href="?ver=equipo" class="{% if ver == 'equipo' %}activo{% endif %}">Tubo del equipo</a>
+</div>
+
+<div class="movil-kpis">
+    {% for clave, nombre, cantidad in filtros %}
+    <a href="?ver={{ ver }}&amp;situacion={{ clave }}" class="movil-kpi movil-kpi-{{ clave }}{% if situacion == clave %} activo{% endif %}">
+        <strong>{{ cantidad }}</strong>
+        <span>{{ nombre }}</span>
+    </a>
+    {% endfor %}
+</div>
+
+<form method="get" class="movil-buscar" role="search">
+    <input type="hidden" name="ver" value="{{ ver }}"><input type="hidden" name="situacion" value="{{ situacion }}">
+    <input type="search" name="q" value="{{ texto }}" placeholder="Buscar por código, vecino, RUT o sector" aria-label="Buscar compromiso" class="form-control">
+</form>
+
+<ul class="movil-lista">
+    {% for c in compromisos %}
+    {% with sit=c.situacion %}
+    <li>
+        <a href="{% url 'movil:compromiso' c.pk %}" class="movil-item movil-borde-{{ sit.0 }}">
+            <div class="movil-item-fila">
+                <span class="movil-codigo">{{ c.codigo }}</span>
+                <span class="movil-pill movil-pill-{{ sit.0 }}">{{ sit.1 }}</span>
+            </div>
+            <div class="movil-item-titulo">{{ c.solicitante }}</div>
+            <div class="movil-item-desc">{{ c.descripcion|truncatechars:90 }}</div>
+            <div class="movil-item-meta">
+                <span class="movil-estado movil-estado-{{ c.estado|slugify }}">{{ c.estado }}</span>
+                <span>{{ c.fecha_compromiso|date:"d/m/Y" }}</span>
+                {% if ver == 'equipo' %}<span>{{ c.responsable.nombre }}</span>{% endif %}
+            </div>
+        </a>
+    </li>
+    {% endwith %}
+    {% empty %}
+    <li class="movil-vacio">No hay compromisos en esta vista.</li>
+    {% endfor %}
+</ul>
+
+{% if pagina.has_other_pages %}
+<div class="movil-paginas">
+    {% if pagina.has_previous %}<a href="?{{ parametros }}&amp;pagina={{ pagina.previous_page_number }}">&larr; Anterior</a>{% else %}<span></span>{% endif %}
+    <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+    {% if pagina.has_next %}<a href="?{{ parametros }}&amp;pagina={{ pagina.next_page_number }}">Siguiente &rarr;</a>{% else %}<span></span>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

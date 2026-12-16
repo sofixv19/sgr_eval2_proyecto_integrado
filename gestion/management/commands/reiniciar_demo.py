@@ -31,7 +31,7 @@ from delegaciones.models import Delegacion, OrganizacionComunitaria
 from gestion.management.commands.cargar_datos_iniciales import (
     FUNCIONARIOS_SEED, _delegaciones_json, delegacion_semilla, funcionario_semilla,
 )
-from gestion.models import Actividad, CambioCompromiso, Compromiso, Evidencia
+from gestion.models import Actividad, CambioCompromiso, Compromiso, Evidencia, EvidenciaCompromiso
 from organizacion.models import Ausencia, Funcionario, MetaProyecto, Periodo, Reconocimiento
 
 PERIODO_DEMO = 'Segundo semestre 2026'
@@ -63,7 +63,7 @@ class Command(BaseCommand):
             f'{Compromiso.objects.count()} compromisos y {Delegacion.objects.count()} delegaciones.'))
 
     def _limpiar(self):
-        for evidencia in Evidencia.objects.all():
+        for evidencia in [*Evidencia.objects.all(), *EvidenciaCompromiso.objects.all()]:   # v3.2: también del Tubo
             try:
                 evidencia.archivo.delete(save=False)
             except OSError:  # si el archivo ya no está, se sigue igual

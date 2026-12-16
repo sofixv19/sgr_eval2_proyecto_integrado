@@ -21,7 +21,8 @@ from comun.validadores import nombre_repetido, validar_nombre, validar_telefono,
 from delegaciones.models import OrganizacionComunitaria
 from organizacion.models import Funcionario, Periodo
 
-from .models import Actividad, Carta, Categoria, Compromiso, Evidencia, validar_archivo_evidencia
+from .models import (Actividad, Carta, Categoria, Compromiso, Evidencia, EvidenciaCompromiso,
+                     validar_archivo_evidencia)
 
 
 def inicio_ventana_registro(hoy=None):
@@ -118,6 +119,12 @@ class ActividadForm(forms.ModelForm):
             self.fields['ingresar_al_tubo'] = forms.BooleanField(
                 label='Ingresar también al Tubo (agenda colectiva) para hacerle seguimiento', required=False,
                 widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}))
+            # v3.1: el compromiso se crea al guardar (antes había que completar
+            # un segundo formulario y, si no se guardaba, no llegaba al Tubo).
+            self.fields['fecha_tubo'] = forms.DateField(
+                label='Fecha comprometida en el Tubo', required=False,
+                widget=forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}, format='%Y-%m-%d'),
+                help_text='Solo si lo ingresa al Tubo. Si la deja vacía, se usan 7 días desde la fecha del registro.')
         self.fields['tipo_gestion'].widget.attrs['class'] = 'form-check-input'
         if 'tipo_solicitante' in self.fields:
             self.fields['tipo_solicitante'].required = False
@@ -160,6 +167,9 @@ class ActividadForm(forms.ModelForm):
                 datos['contacto'] = vecino.nombre[:100]
             if not (datos.get('telefono_contacto') or '').strip():
                 datos['telefono_contacto'] = vecino.telefono
+        fecha, fecha_tubo = datos.get('fecha'), datos.get('fecha_tubo')
+        if datos.get('ingresar_al_tubo') and fecha and fecha_tubo and fecha_tubo < fecha:
+            self.add_error('fecha_tubo', 'La fecha comprometida no puede ser anterior a la fecha del registro.')
         if (datos.get('tipo_solicitante') == Actividad.TipoSolicitante.ORGANIZACION
                 and not datos.get('organizacion')):
             self.add_error('organizacion', 'Indique qué organización comunitaria hizo la solicitud.')
@@ -206,6 +216,20 @@ class EvidenciaForm(forms.ModelForm):
             'archivo': forms.ClearableFileInput(attrs={'class': 'form-control', 'accept': '.jpg,.jpeg,.png,.pdf'}),
             'descripcion': forms.TextInput(attrs={'class': 'form-control', 'maxlength': 200,
                                                   'placeholder': 'Ej.: foto de la reunión con la junta de vecinos'}),
+        }
+        labels = {'archivo': 'Fotografía o PDF'}
+
+
+class EvidenciaCompromisoForm(forms.ModelForm):
+    """v3.2: evidencia de un compromiso del Tubo (web y aplicación móvil)."""
+
+    class Meta:
+        model = EvidenciaCompromiso
+        fields = ['archivo', 'descripcion']
+        widgets = {
+            'archivo': forms.ClearableFileInput(attrs={'class': 'form-control', 'accept': '.jpg,.jpeg,.png,.pdf'}),
+            'descripcion': forms.TextInput(attrs={'class': 'form-control', 'maxlength': 200,
+                                                  'placeholder': 'Ej.: foto del trabajo terminado'}),
         }
         labels = {'archivo': 'Fotografía o PDF'}
 

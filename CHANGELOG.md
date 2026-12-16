@@ -6,10 +6,13 @@ El proyecto usa **versionado semántico** (`MAYOR.MENOR.PARCHE`):
 - **MENOR** cambia con funciones nuevas o correcciones pedidas en una revisión, sin cambiar los requerimientos base.
 - **PARCHE** cambia con arreglos chicos.
 
-La versión vigente se ve en el pie de cada página y está en `SGR_VERSION` (`sgr_evaluacion/settings.py`). Cada versión queda marcada en Git con un *tag* (`v1.0`, `v1.1`, `v2.0`, `v2.1`, `v2.1.1`, `v2.1.2`, `v2.2`, `v2.2.1`, `v2.2.2`, `v2.2.3`, `v3.0`).
+La versión vigente se ve en el pie de cada página y está en `SGR_VERSION` (`sgr_evaluacion/settings.py`). Cada versión queda marcada en Git con un *tag* (`v1.0`, `v1.1`, `v2.0`, `v2.1`, `v2.1.1`, `v2.1.2`, `v2.2`, `v2.2.1`, `v2.2.2`, `v2.2.3`, `v3.0`, `v3.0.1`, `v3.1.0`, `v3.2.0`).
 
 | Versión | Fecha | Base de requerimientos | Pruebas |
 |---|---|---|---|
+| [3.2.0](#320--app-móvil-del-tubo-y-evidencias-de-compromisos) | 14-12-2026 | Guía PI Evaluación 4 (aplicación móvil) | 233 |
+| [3.1.0](#310--observaciones-de-la-municipalidad-dashboard-tubo-y-rendimiento) | 03-12-2026 | Observaciones de la Municipalidad en la presentación | 221 |
+| [3.0.1](#301--transiciones-suaves-y-mensajes-que-se-cierran-solos) | 24-11-2026 | Observación del equipo (interfaz) | 217 |
 | [3.0.0](#300--solución-completa-guía-pi-evaluación-3) | 26-11-2026 | Guía PI Evaluación 3 (alcance funcional mínimo) | 217 |
 | [2.2.3](#223--pruebas-de-seguridad) | 16-11-2026 | Pedido del docente: demostrar la seguridad con código | 180 |
 | [2.2.2](#222--diagramas-y-seguridad-al-día) | 14-11-2026 | Evaluación 3 de Ingeniería de Software | 176 |
@@ -23,6 +26,73 @@ La versión vigente se ve en el pie de cada página y está en `SGR_VERSION` (`s
 | [1.0.0](#100--evaluación-2-de-proyecto-integrado) | 22-10-2026 | Guía SGR (RF-001 a RF-038) | 118 |
 
 ---
+
+## 3.2.0 — App móvil del Tubo y evidencias de compromisos
+
+La Guía de la Evaluación 4 de Proyecto Integrado pide usar una **aplicación móvil** para registrar y hacer seguimiento a los compromisos y adjuntar evidencias desde el teléfono.
+
+**SGR Móvil (`/movil/`)**
+- Aplicación web **instalable** (PWA): tiene manifiesto, íconos y *service worker*, se agrega a la pantalla de inicio del teléfono con el ícono "SGR Móvil" y abre a pantalla completa. Usa las mismas cuentas, roles y datos del sitio: no hay una segunda base de datos que sincronizar.
+- **Mi Tubo**: los compromisos del funcionario con contadores de abiertos, vencidos, por vencer y realizados, y búsqueda por código, vecino, RUT o sector. **Equipo**: el Tubo de toda la delegación (el Coordinador ve todas).
+- **Ficha del compromiso**: datos, **registrar avance** (estado + observación, queda en el historial), **adjuntar evidencia** con "Tomar foto" (abre la cámara) o "Galería o PDF", galería de evidencias e historial.
+- **Nuevo compromiso** desde terreno, con el mismo formulario y validaciones del sitio.
+- Las fotos de más de 1,5 MB **se achican en el teléfono** (1600 px, JPG 85 %) antes de subirse: una foto de 4,8 MB queda en unos 340 KB.
+- Sin señal muestra un aviso y una pantalla "Sin conexión". Por confidencialidad, el teléfono no guarda datos del Tubo: solo guarda los archivos estáticos.
+
+**Evidencias en los compromisos**
+- Tabla nueva `gestion_evidenciacompromiso` (migración 0012): archivo, descripción, origen (sitio web o aplicación móvil), quién la subió y cuándo. Cada carga queda en el historial del compromiso.
+- Las suben el responsable, el Delegado de la delegación o el Administrador; las ve quien puede ver el compromiso. Se entregan por `/gestion/agenda/evidencias/<id>/` (no hay carpeta pública).
+- Además de la extensión y el tamaño (máx. 5 MB) se revisa el **contenido** del archivo: un "JPG" que en realidad es un ejecutable se rechaza.
+- La ficha web del compromiso también muestra y permite subir evidencias.
+
+**Otros**
+- Acceso a la app desde el menú del usuario y desde el panel del Funcionario y del Delegado.
+- `reiniciar_demo` borra también los archivos de las evidencias de compromisos.
+- `PLAN_MANTENCION.md`: plan de mantención y transferencia (correctivo, preventivo, adaptativo, roles, continuidad y soporte).
+
+Archivos: `movil/` (vistas, plantillas, pruebas), `static/movil/`, `gestion/models.py`, `gestion/services.py`, `gestion/views_agenda.py`, `gestion/forms.py`, `cuentas/middleware.py`. 12 pruebas nuevas (CP-MOV-001 a 012): 233 pruebas aprobadas.
+
+## 3.1.0 — Observaciones de la Municipalidad: dashboard, Tubo y rendimiento
+
+En la presentación a la Municipalidad (03-12-2026) se pidió: más información en el dashboard, que un registro marcado para el Tubo llegue siempre al Tubo, y saber si el sistema se puede saturar.
+
+**Tubo**
+- **Corrección (INC-19)**: al marcar "Ingresar también al Tubo" se abría un segundo formulario; si no se guardaba, el registro nunca llegaba al Tubo (le pasó a una funcionaria en la demostración). Ahora el compromiso **se crea al guardar el registro**, con el solicitante, RUT y territorio del vecino, y el mensaje indica su código. La fecha comprometida se puede elegir en el mismo formulario; si se deja vacía, se usan 7 días (CP-GSO-003 y 005 actualizados, CP-GSO-006 nuevo).
+
+**Dashboard**
+- 10 indicadores: registros, aprobados, pendientes de validar, rechazados o con antecedentes pedidos, cumplimiento promedio y cuántos en rojo, gestiones sociales, compromisos abiertos y vencidos, cartas en proceso y avance esperado.
+- **Detalle por funcionario**: registros, aprobados, pendientes, observados, gestiones sociales, compromisos abiertos y vencidos, último registro (y hace cuántos días), cumplimiento y semáforo.
+- **Resumen por delegación** (Coordinador, Administrador y Verificador).
+- Gráficos nuevos: **registros por ítem** (ingresados y aprobados), **gestiones sociales por tipo de atención** y **Tubo de cartas por estado**.
+- Listas de **compromisos vencidos y por vencer** y de los **últimos registros**, con enlace a cada uno (CP-DAS-004).
+
+**Rendimiento ("¿se puede saturar?") — INC-20**
+- Prueba de carga con 30.000 registros, 3.000 compromisos, 1.000 cartas y 66 funcionarios: el listado de actividades del Coordinador tardaba 5 s y pesaba 39 MB porque se enviaba completo. Ahora **las listas largas van de a 50** (actividades, Tubo, cartas y mantenedores), conservando los filtros; la búsqueda al escribir consulta al servidor y encuentra en todos los registros, no solo en la página (CP-FIL-002).
+- El cumplimiento se calcula con una consulta por funcionario en vez de una por meta, el dashboard reutiliza lo ya calculado y el rol del usuario se lee una vez por petición. Dashboard del Coordinador: de 1.189 a 291 consultas; Tubo de cartas: de 358 a 14.
+- **Códigos sin choques**: el correlativo (TR-0001, AC-0001, TC-0001) se pide a la base sin leer todos los códigos y, si dos personas guardan al mismo tiempo, se reintenta con el siguiente número (CP-COD-004).
+- Resultado con 40 usuarios a la vez: 0 errores. Detalle en `INCIDENCIAS.md` (INC-20) y en `GUIA_DESPLIEGUE.md`.
+
+Archivos: `gestion/dashboard.py`, `gestion/indicadores.py`, `gestion/services.py`, `gestion/models.py`, `gestion/views*.py`, `comun/vistas.py`, `cuentas/perfiles.py`, plantillas y `static/js/sgr.js`, `static/js/dashboard.js`. Sin cambios en la base de datos. 221 pruebas aprobadas.
+
+## 3.0.1 — Transiciones suaves y mensajes que se cierran solos
+
+Observación del equipo: al cambiar de página o abrir un menú todo aparecía de golpe, y los mensajes ("Bienvenido/a…", "Actividad registrada…") quedaban pegados arriba.
+
+- **Cambio de página**: al hacer clic el contenido se desvanece y la página nueva entra con un fundido; las tarjetas de los paneles aparecen una tras otra. La barra superior queda quieta. Funciona en todos los navegadores.
+- **Menús desplegables y autocompletar**: se abren con un fundido corto.
+- **Mensajes del sistema**: tarjeta flotante centrada bajo la barra superior que se cierra sola: éxito e información 4,5 s, aviso 7 s, error 9 s. Una barra muestra el tiempo que queda; con el mouse encima esperan; la X los cierra al tiro.
+- El mensaje con la **contraseña temporal** de una cuenta nueva no se cierra solo: queda hasta apretar la X (CP-FUN-001).
+- **Corrección (INC-18)**: eliminar un registro con datos asociados (por ejemplo, un funcionario con metas) ya no rompe la auditoría (CP-FUN-010 ampliado).
+- **Metas para el Coordinador**: el menú "Más" y los accesos rápidos del Coordinador muestran "Metas de los funcionarios", en solo lectura (las metas las asigna el Delegado). Antes la página existía pero no tenía enlace (CP-PERF-008 ampliado). Se quitó del menú de cada rol el enlace repetido a "Organizaciones comunitarias": queda una sola vez, en el menú Comunidad.
+- **Entrar con el correo**: en el login se puede escribir el usuario **o el correo** de la cuenta (el usuario lo genera el sistema y era difícil de recordar). El mensaje de credenciales lo indica (CP-LOGIN-001 ampliado).
+- **Corrección de seguridad (INC-17)**: al eliminar un funcionario, su cuenta ahora se desactiva y pierde su rol (antes quedaba activa). Si se vuelve a crear con el mismo correo, recupera la misma cuenta. La migración `organizacion/0010` desactiva las cuentas que ya habían quedado sin ficha (CP-FUN-010 ampliado).
+- **Correo de recuperación**: se comprobó con una prueba que, si el servidor de correo falla, la página no se cae y muestra el mismo mensaje (CP-CLA-004 ampliado). Script `configurar_correo.sh` para activar Gmail en el servidor sin guardar la contraseña en el repositorio.
+- **Corrección (INC-16)**: las páginas "Eliminar" de territorios, vecinos, socios/dirigentes e hitos daban error 500. Se revisaron todas las páginas con los 5 roles: sin errores, sin enlaces que lleven a "Acceso denegado", y los registros de otra delegación responden 404.
+- **Pantalla de acceso nueva** (login y recuperar contraseña): fondo rojo tipo vidrio a pantalla completa, tarjeta de vidrio esmerilado con el escudo, campos con íconos y botón para mostrar u ocultar la contraseña.
+- **Selector de período**: pasa a las etiquetas del encabezado (a la izquierda), para que el menú del usuario no lo tape.
+- Los archivos CSS y JS se piden con la versión (`?v=3.0.1`), así el navegador no usa copias antiguas.
+- Quien tiene activado "reducir movimiento" en su equipo no ve animaciones (accesibilidad).
+- Archivos: `static/css/custom.css`, `static/js/sgr.js`, `templates/base.html`. Sin cambios en la base de datos. 217 pruebas aprobadas.
 
 ## 3.0.0 — Solución completa (Guía PI Evaluación 3)
 

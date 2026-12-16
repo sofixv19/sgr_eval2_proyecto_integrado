@@ -103,6 +103,31 @@ GRUPOS = {
 
 # Defectos encontrados (ID = INCIDENCIAS.md). caso -> defecto
 DEFECTOS = [
+    ('INC-20', '03-12-2026', 'Prueba de carga (30.000 registros) tras la pregunta de la Municipalidad',
+     'Con muchos registros el listado del Coordinador tardaba 5 s (39 MB) y el dashboard hacía 1.189 consultas.', 'Media',
+     'Las listas se enviaban completas y el cumplimiento hacía una consulta por meta.',
+     'Listas de a 50 con búsqueda en el servidor, cumplimiento con consultas agrupadas y correlativo con reintento.',
+     '3.1.0', 'CP-FIL-002 y CP-COD-004: Aprobado', 'Corregido'),
+    ('INC-19', '03-12-2026', 'Presentación a la Municipalidad',
+     'Una actividad marcada para el Tubo no apareció en el Tubo.', 'Alta',
+     'Se abría un segundo formulario para el compromiso y, si no se guardaba, no se creaba.',
+     'El compromiso se crea al guardar el registro, con fecha elegible (7 días si se deja vacía).',
+     '3.1.0', 'CP-GSO-003, 005 y 006: Aprobado', 'Corregido'),
+    ('INC-18', '25-11-2026', 'Eliminación de un funcionario con registros asociados',
+     'La auditoría fallaba en los borrados en cascada y el borrado no se completaba.', 'Alta',
+     'La auditoría leía un registro relacionado que ya estaba eliminado.',
+     'Se guarda el identificador del registro eliminado (comun/auditoria.py).',
+     '3.0.1', 'CP-FUN-010: Aprobado', 'Corregido'),
+    ('INC-17', '24-11-2026', 'Revisión de una cuenta en AWS (revisar_cuenta.sh)',
+     'Al eliminar un funcionario, su cuenta de acceso quedaba activa y con su rol.', 'Alta',
+     'La eliminación borraba la ficha pero no la cuenta.',
+     'La cuenta se desactiva y pierde su rol; se reutiliza si la persona vuelve a crearse; migración organizacion/0010 corrige las existentes.',
+     '3.0.1', 'CP-FUN-010: Aprobado', 'Corregido'),
+    ('INC-16', '24-11-2026', 'Recorrido de todas las páginas con los 5 roles',
+     'Las páginas "Eliminar" de territorios, vecinos, socios/dirigentes e hitos respondían error 500.', 'Alta',
+     'La vista pasaba la delegación al formulario simple de confirmación de borrado.',
+     'Solo los formularios de crear/editar reciben la delegación (territorio/views.py); CP-COM-001 y 004 ampliados.',
+     '3.0.1', 'CP-COM-001 y CP-COM-004: Aprobado; recorrido con 0 errores', 'Corregido'),
     # id, fecha, detectado_por, descripcion, severidad, causa, correccion, version, reejecucion, estado
     ('INC-15', '23-11-2026', 'flake8 (revisión estática)', 'Línea de más de 120 caracteres en comun/auditoria.py.',
      'Baja', 'Diccionario de acciones escrito en una sola línea.', 'Se movió a la constante ACCIONES_VALIDACION.',
@@ -141,7 +166,7 @@ DEFECTOS = [
 ]
 DEFECTO_DE_CASO = {
     'CP-GSO-001': 'INC-08', 'CP-GSO-002': 'INC-08', 'CP-GSO-003': 'INC-08', 'CP-GSO-004': 'INC-08',
-    'CP-GSO-005': 'INC-13', 'CP-VER-001': 'INC-09', 'CP-CLA-008': 'INC-10', 'CP-DEM-002': 'INC-06',
+    'CP-GSO-005': 'INC-13', 'CP-GSO-006': 'INC-19', 'CP-FIL-002': 'INC-20', 'CP-COD-004': 'INC-20', 'CP-COM-001': 'INC-16', 'CP-FUN-010': 'INC-18', 'CP-COM-004': 'INC-16', 'CP-VER-001': 'INC-09', 'CP-CLA-008': 'INC-10', 'CP-DEM-002': 'INC-06',
 }
 
 # Protocolo manual (ejecutado en navegador Chromium con docs/pruebas/protocolo_manual.js)

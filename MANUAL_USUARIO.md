@@ -1,8 +1,8 @@
-# Manual breve de usuario — SGR La Serena (versión 3.0)
+# Manual breve de usuario — SGR La Serena (versión 3.2)
 
 **Dirección:** http://184.194.243.125:8000 (Firefox, Edge o Chrome).
 
-Al entrar se pide usuario y contraseña. Después de 5 intentos fallidos la cuenta se bloquea 15 minutos. Cada persona ve **solo lo que corresponde a su rol y a su delegación**. El número de versión aparece en el pie de cada página.
+Al entrar se pide usuario (o el correo de la cuenta) y contraseña. Después de 5 intentos fallidos la cuenta se bloquea 15 minutos. Cada persona ve **solo lo que corresponde a su rol y a su delegación**. El número de versión aparece en el pie de cada página.
 
 ## Cuentas de demostración
 
@@ -121,11 +121,11 @@ En la agenda, el **amarillo** marca los compromisos que vencen en 3 días o meno
 **Todos los roles**
 - **Primer ingreso:** si le entregaron una contraseña temporal, el sistema le pide cambiarla antes de continuar.
 - **¿Olvidó su contraseña?** En la pantalla de ingreso escriba su correo; recibirá un enlace que sirve una vez y vence en una hora.
-- **Dashboard** (menú superior): gráficos de cumplimiento, tendencia semanal, carga de trabajo y estado del Tubo. Use los filtros de trimestre, funcionario, verificación y fechas, y presione *Aplicar*.
-- **Tubo** (menú): *Tubo de seguimiento* (compromisos) y *Tubo de cartas*. Escriba en el buscador y la lista se filtra mientras escribe (código, RUT o nombre).
+- **Dashboard** (menú superior): indicadores, gráficos de cumplimiento, tendencia semanal, carga de trabajo, registros por ítem, gestiones sociales por tipo de atención, Tubo y cartas; detalle por funcionario (pendientes, último registro, compromisos vencidos) y, para el Coordinador, resumen por delegación. Use los filtros de trimestre, funcionario, verificación y fechas, y presione *Aplicar*.
+- **Tubo** (menú): *Tubo de seguimiento* (compromisos) y *Tubo de cartas*. Escriba en el buscador y la lista se filtra mientras escribe (código, RUT o nombre), buscando en todos los registros. Las listas largas se muestran de a 50, con *Anterior* y *Siguiente* abajo.
 
 **Funcionario**
-- **Registrar → Gestión social:** busque al vecino por RUT o nombre (se completan su nombre y teléfono), elija el tipo y subtipo de atención y describa la atención. Marque *Ingresar también al Tubo* si necesita hacerle seguimiento.
+- **Registrar → Gestión social:** busque al vecino por RUT o nombre (se completan su nombre y teléfono), elija el tipo y subtipo de atención y describa la atención. Marque *Ingresar también al Tubo* si necesita hacerle seguimiento y, si quiere, elija la *fecha comprometida* (si la deja vacía, son 7 días): el compromiso queda en el Tubo apenas guarda.
 - Si el Delegado le pide **más antecedentes**, abra la ficha, lea la observación y suba lo que falta: el registro vuelve a "Pendiente".
 - Un registro **aprobado** ya no se puede modificar.
 - **Comunidad → Vecinos:** registre una vez a cada vecino (RUT, nombre y teléfono) para reutilizarlo.
@@ -138,3 +138,32 @@ En la agenda, el **amarillo** marca los compromisos que vencen en 3 días o meno
 **Coordinador**
 - **Comunidad → Territorios, Tipos y Subtipos de atención:** mantiene los catálogos comunales.
 - En el **Dashboard** compara el cumplimiento de las delegaciones.
+
+
+## 8. App móvil SGR (versión 3.2)
+
+**Instalarla en el teléfono**
+1. En el teléfono, abra Chrome (Android) o Safari (iPhone) y entre a la dirección del SGR seguida de `/movil/`.
+2. Inicie sesión con su usuario y contraseña de siempre.
+3. Android: toque **Instalar** (arriba a la derecha) o el menú ⋮ → *Agregar a la pantalla principal*. iPhone: botón Compartir → *Agregar a inicio*.
+4. Queda el ícono **SGR Móvil**. La instalación completa (pantalla completa y aviso "Instalar") requiere que el sitio use HTTPS; mientras el servidor use HTTP, el acceso directo abre la app en el navegador y funciona igual.
+
+**Usarla**
+- **Mi Tubo**: sus compromisos. Toque los contadores (Abiertos, Vencidos, Por vencer, Realizados) para filtrar, o busque por código, vecino, RUT o sector.
+- **Equipo**: el Tubo de toda su delegación.
+- Toque un compromiso para ver su ficha:
+  - **Adjuntar evidencia**: *Tomar foto* abre la cámara; *Galería o PDF* elige un archivo. Escriba una descripción (opcional) y toque *Subir evidencia*.
+  - **Registrar avance**: elija el nuevo estado, escriba la observación y toque *Guardar avance*.
+- **Nuevo**: registra un compromiso tomado en terreno.
+- **Sitio web**: vuelve al SGR completo.
+
+Solo el responsable del compromiso, su Delegado o el Administrador pueden adjuntar evidencias y cambiar el estado. Lo que se hace en la app se ve de inmediato en el sitio web (ficha del compromiso → *Evidencias* e *Historial*).
+
+**Problemas frecuentes**
+| Problema | Qué hacer |
+|---|---|
+| "El contenido del archivo no corresponde a una imagen" | El archivo no es una foto JPG/PNG ni un PDF real. Tome la foto de nuevo con *Tomar foto*. |
+| "El archivo no puede superar los 5 MB" | Un PDF muy pesado: redúzcalo. Las fotos se achican solas. |
+| Aparece "Sin conexión" | No hay internet. Espere señal y toque *Reintentar*; nada se pierde porque no se alcanzó a enviar. |
+| No aparece el botón *Instalar* | El sitio aún usa HTTP: use *Agregar a la pantalla principal* del menú del navegador. |
+| No veo el formulario de evidencia | No es el responsable del compromiso: pida al responsable o al Delegado que la suba. |

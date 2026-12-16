@@ -77,5 +77,37 @@
         </div>
     </div>
 </div>
+<section class="dash-card mt-3">
+    <div class="dash-card-cabecera"><div><h2 class="dash-card-titulo">Evidencias ({{ evidencias|length }})</h2><div class="dash-card-sub">Fotografías o documentos del avance o del cierre. También se pueden subir desde la app móvil.</div></div></div>
+    {% if evidencias %}
+    <div class="row g-3 mb-2">
+        {% for ev in evidencias %}
+        <div class="col-sm-6 col-lg-3">
+            <div class="border rounded p-2 h-100 bg-white">
+                {% if ev.es_imagen %}<a href="{% url 'gestion:evidencia_compromiso' ev.id %}" target="_blank"><img src="{% url 'gestion:evidencia_compromiso' ev.id %}" alt="Evidencia {{ ev }}" class="img-fluid rounded mb-1" style="max-height:160px;object-fit:cover;width:100%"></a>{% endif %}
+                <a href="{% url 'gestion:evidencia_compromiso' ev.id %}" target="_blank" class="small fw-semibold">{{ ev }}</a>
+                <div class="text-muted small">{{ ev.descripcion }}</div>
+                <div class="text-muted small">{{ ev.fecha_carga|date:"d/m/Y H:i" }} · {{ ev.get_origen_display }}</div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}<p class="text-muted small">Todavía no hay evidencias para este compromiso.</p>{% endif %}
+    {% if evidencia_form %}
+    <form method="post" enctype="multipart/form-data" class="row g-2 align-items-end mt-1">
+        {% csrf_token %}<input type="hidden" name="accion" value="evidencia">
+        <div class="col-md-5">
+            <label class="form-label small" for="{{ evidencia_form.archivo.id_for_label }}">Subir evidencia (JPG, PNG o PDF, máx. 5 MB)</label>
+            {{ evidencia_form.archivo }}
+            {% for e in evidencia_form.archivo.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+        </div>
+        <div class="col-md-5">
+            <label class="form-label small" for="{{ evidencia_form.descripcion.id_for_label }}">Descripción</label>
+            {{ evidencia_form.descripcion }}
+        </div>
+        <div class="col-md-2"><button type="submit" class="btn btn-institucional btn-sm w-100">Subir</button></div>
+    </form>
+    {% endif %}
+</section>
 {% endwith %}
 {% endblock %}

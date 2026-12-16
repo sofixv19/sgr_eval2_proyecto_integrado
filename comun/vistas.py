@@ -15,10 +15,26 @@ sola vez aquí:
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
+from django.core.paginator import Paginator
 from django.db.models import ProtectedError, Q, RestrictedError
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.views.generic import CreateView, DeleteView, DetailView, ListView, UpdateView
+
+
+POR_PAGINA = 50
+
+
+def paginar(request, consulta, por_pagina=POR_PAGINA):
+    """v3.1: divide una lista larga en páginas (?pagina=N) y devuelve también los
+    filtros actuales sin la página, para armar los enlaces. Así una lista con
+    miles de registros no se envía completa al navegador."""
+    if hasattr(consulta, 'ordered') and not consulta.ordered:
+        consulta = consulta.order_by(*(consulta.model._meta.ordering or ['-pk']))
+    pagina = Paginator(consulta, por_pagina).get_page(request.GET.get('pagina'))
+    parametros = request.GET.copy()
+    parametros.pop('pagina', None)
+    return pagina, parametros.urlencode()
 
 
 class MantenedorMixin(LoginRequiredMixin, PermissionRequiredMixin):
@@ -56,6 +72,8 @@ class MantenedorListado(MantenedorMixin, ListView):
     """Listado con búsqueda (?q=) sobre los campos indicados."""
 
     template_name = 'comun/mantenedor_listado.html'
+    paginate_by = POR_PAGINA          # v3.1
+    page_kwarg = 'pagina'
     campos_busqueda = ()
     columnas = ()            # tuplas (título, atributo)
     url_crear = url_editar = url_eliminar = url_detalle = None
@@ -71,6 +89,11 @@ class MantenedorListado(MantenedorMixin, ListView):
             consulta = consulta.filter(filtro)
         return consulta
 
+    def paginate_queryset(self, queryset, page_size):
+        if hasattr(queryset, 'ordered') and not queryset.ordered:   # v3.1: orden estable para paginar
+            queryset = queryset.order_by(*(queryset.model._meta.ordering or ['pk']))
+        return super().paginate_queryset(queryset, page_size)
+
     def get_context_data(self, **kwargs):
         contexto = super().get_context_data(**kwargs)
         contexto.update({
@@ -83,6 +106,11 @@ class MantenedorListado(MantenedorMixin, ListView):
             'url_detalle': self.url_detalle,
             'descripcion': self.descripcion,
         })
+        parametros = self.request.GET.copy()
+        parametros.pop('pagina', None)
+        contexto.update({'pagina': contexto.get('page_obj'), 'parametros': parametros.urlencode(),
+                         'total_registros': (contexto['paginator'].count if contexto.get('paginator')
+                                             else len(contexto['object_list']))})
         return contexto
 
 

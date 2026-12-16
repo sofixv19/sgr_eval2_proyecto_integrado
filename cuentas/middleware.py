@@ -22,7 +22,12 @@ class LoginObligatorioMiddleware:
     def _es_publica(ruta):
         estaticos = settings.STATIC_URL if settings.STATIC_URL.startswith('/') else '/' + settings.STATIC_URL
         publicas = [reverse('cuentas:login'), '/cuentas/recuperar/', '/cuentas/restablecer/', '/admin/', estaticos]
-        return any(ruta.startswith(p) for p in publicas)
+        # v3.2: archivos de la app móvil instalable (no muestran datos).
+        return any(ruta.startswith(p) for p in publicas) or ruta in rutas_app_movil()
+
+
+def rutas_app_movil():
+    return (reverse('movil:manifest'), reverse('movil:service_worker'), reverse('movil:sin_conexion'))
 
 
 class CambioClaveObligatorioMiddleware:
@@ -37,6 +42,7 @@ class CambioClaveObligatorioMiddleware:
         permitidas = (reverse('cuentas:cambiar_clave'), reverse('cuentas:logout'))
         estaticos = settings.STATIC_URL if settings.STATIC_URL.startswith('/') else '/' + settings.STATIC_URL
         if (request.path not in permitidas and not request.path.startswith(estaticos)
+                and request.path not in rutas_app_movil()
                 and debe_cambiar_clave(request.user)):
             return redirect('cuentas:cambiar_clave')
         return self.get_response(request)

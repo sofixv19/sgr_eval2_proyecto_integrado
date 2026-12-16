@@ -15,18 +15,22 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import Q
+from django.db.models import Count, Q, Value
+from django.db.models.functions import Replace
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 
+from comun.vistas import paginar
 from cuentas.perfiles import ADMINISTRADOR, DELEGADO, filtrar_compromisos, perfil_de, rol_de, ve_todo
 from delegaciones.models import Delegacion
 from organizacion.models import Funcionario
 
-from .forms import CambioEstadoCompromisoForm, CompromisoForm, ReasignarCompromisoForm
-from .models import Compromiso
+from .forms import CambioEstadoCompromisoForm, CompromisoForm, EvidenciaCompromisoForm, ReasignarCompromisoForm
+from .models import Compromiso, EvidenciaCompromiso
+from .services import adjuntar_evidencia_compromiso
 
 SITUACIONES = [
     ('abiertos', 'Abiertos (no realizados)'),
@@ -99,26 +103,35 @@ def filtrar_agenda(request, consulta):
         filtros['situacion'] = situacion
     texto = request.GET.get('q', '').strip()
     if texto:
-        consulta = consulta.filter(Q(codigo__icontains=texto) | Q(solicitante__icontains=texto)
-                                   | Q(rut_solicitante__icontains=texto) | Q(descripcion__icontains=texto))
+        # v3.1: el RUT se encuentra con o sin puntos, igual que la búsqueda al escribir.
+        sin_puntos = texto.replace('.', '')
+        consulta = consulta.annotate(rut_plano=Replace('rut_solicitante', Value('.'), Value(''))).filter(
+            Q(codigo__icontains=texto) | Q(solicitante__icontains=texto) | Q(rut_solicitante__icontains=texto)
+            | Q(rut_plano__icontains=sin_puntos) | Q(descripcion__icontains=texto)
+            | Q(organizacion__nombre__icontains=texto))
         filtros['q'] = texto
     return consulta, filtros
 
 
 def resumen_por_funcionario(compromisos):
     """Resumen colectivo (RF-021): totales por responsable y estado, con %
-    realizado y % pendiente. Se calcula sobre la misma lista filtrada, así los
-    totales coinciden con el detalle."""
-    filas = {}
-    for c in compromisos:
-        fila = filas.setdefault(c.responsable_id, {
-            'responsable': c.responsable, 'total': 0, 'vencidos': 0,
-            **{estado: 0 for estado in Compromiso.Estado.values}})
-        fila['total'] += 1
-        fila[c.estado] += 1
-        fila['vencidos'] += int(c.vencido)
+    realizado y % pendiente. Se calcula sobre la misma consulta filtrada, así los
+    totales coinciden con el detalle. v3.1: con una consulta agrupada (antes se
+    recorrían todos los compromisos en Python)."""
+    if isinstance(compromisos, list):
+        ids = [c.pk for c in compromisos]
+        compromisos = Compromiso.objects.filter(pk__in=ids)
+    hoy = timezone.localdate()
+    filas = compromisos.order_by().values('responsable_id').annotate(
+        total=Count('id'),
+        vencidos=Count('id', filter=Q(fecha_compromiso__lt=hoy) & ~Q(estado=Compromiso.Estado.REALIZADO)),
+        **{f'n_{i}': Count('id', filter=Q(estado=estado)) for i, estado in enumerate(Compromiso.Estado.values)})
+    responsables = Funcionario.objects.in_bulk([f['responsable_id'] for f in filas])
     resultado = []
-    for fila in sorted(filas.values(), key=lambda f: f['responsable'].nombre):
+    for fila in filas:
+        fila['responsable'] = responsables[fila['responsable_id']]
+        for i, estado in enumerate(Compromiso.Estado.values):
+            fila[estado] = fila.pop(f'n_{i}')
         realizados = fila[Compromiso.Estado.REALIZADO]
         fila['pct_realizado'] = round(realizados * 100 / fila['total'], 1)
         fila['pct_pendiente'] = round(100 - fila['pct_realizado'], 1)
@@ -127,22 +140,26 @@ def resumen_por_funcionario(compromisos):
         fila['en_proceso'] = fila[Compromiso.Estado.EN_PROCESO]
         fila['realizado'] = realizados
         resultado.append(fila)
-    return resultado
+    return sorted(resultado, key=lambda f: f['responsable'].nombre)
 
 
 @permission_required('gestion.view_compromiso', raise_exception=True)
 def agenda(request):
     base = filtrar_compromisos(request.user, Compromiso.objects.select_related('responsable', 'delegacion'))
     compromisos, filtros = filtrar_agenda(request, base)
-    compromisos = list(compromisos)
     responsables = Funcionario.objects.filter(pk__in=base.values('responsable_id')).order_by('nombre')
+    # v3.1: totales con consultas a la base y la tabla en páginas de 50.
+    hoy = timezone.localdate()
+    abiertos = compromisos.exclude(estado=Compromiso.Estado.REALIZADO)
+    dias_aviso = getattr(settings, 'SGR_DIAS_AVISO_COMPROMISO', 3)
+    pagina, parametros = paginar(request, compromisos)
     contexto = {
         'titulo_pagina': 'Agenda colectiva',
-        'compromisos': compromisos,
+        'compromisos': pagina.object_list, 'pagina': pagina, 'parametros': parametros,
         'resumen': resumen_por_funcionario(compromisos),
-        'total': len(compromisos),
-        'vencidos': sum(c.vencido for c in compromisos),
-        'proximos': sum(c.proximo_a_vencer for c in compromisos),
+        'total': compromisos.count(),
+        'vencidos': abiertos.filter(fecha_compromiso__lt=hoy).count(),
+        'proximos': abiertos.filter(fecha_compromiso__range=(hoy, hoy + datetime.timedelta(days=dias_aviso))).count(),
         'filtros': filtros,
         'estados': Compromiso.Estado.values,
         'situaciones': SITUACIONES,
@@ -223,6 +240,7 @@ def compromiso_detalle(request, pk):
         estado_form = CambioEstadoCompromisoForm(compromiso=compromiso, puede_reabrir=es_jefe)
     if es_jefe and not compromiso.esta_cerrado:
         reasignar_form = ReasignarCompromisoForm(compromiso=compromiso)
+    evidencia_form = EvidenciaCompromisoForm() if puede_actualizar else None
 
     if request.method == 'POST':
         accion = request.POST.get('accion')
@@ -236,6 +254,17 @@ def compromiso_detalle(request, pk):
                     messages.error(request, ' '.join(error.messages))
                 else:
                     messages.success(request, f'{compromiso.codigo} pasó a "{compromiso.estado}".')
+                    return redirect(compromiso)
+        elif accion == 'evidencia' and evidencia_form is not None:
+            evidencia_form = EvidenciaCompromisoForm(request.POST, request.FILES)
+            if evidencia_form.is_valid():
+                try:
+                    adjuntar_evidencia_compromiso(compromiso, evidencia_form.cleaned_data['archivo'], request.user,
+                                                  evidencia_form.cleaned_data['descripcion'])
+                except ValidationError as error:
+                    evidencia_form.add_error('archivo', ' '.join(error.messages))
+                else:
+                    messages.success(request, f'Evidencia adjunta a {compromiso.codigo}.')
                     return redirect(compromiso)
         elif accion == 'reasignar' and reasignar_form is not None:
             reasignar_form = ReasignarCompromisoForm(request.POST, compromiso=compromiso)
@@ -254,6 +283,8 @@ def compromiso_detalle(request, pk):
         'actividades': compromiso.actividades.all(),
         'estado_form': estado_form,
         'reasignar_form': reasignar_form,
+        'evidencia_form': evidencia_form,
+        'evidencias': compromiso.evidencias.select_related('subida_por'),
         'puede_editar': puede_actualizar and (not compromiso.esta_cerrado or es_jefe),
         'puede_eliminar': es_jefe and request.user.has_perm('gestion.delete_compromiso'),
         'puede_registrar_actividad': (perfil_de(request.user) is not None
@@ -278,3 +309,16 @@ def compromiso_eliminar(request, pk):
         'objeto': compromiso, 'volver_url': compromiso.get_absolute_url(),
         'advertencia': 'Se eliminará también su historial de cambios.',
     })
+
+
+@permission_required('gestion.view_compromiso', raise_exception=True)
+def evidencia_compromiso(request, evidencia_id):
+    """v3.2: entrega el archivo solo a quien puede ver el compromiso (no hay
+    carpeta pública de archivos)."""
+    evidencia = get_object_or_404(EvidenciaCompromiso, pk=evidencia_id)
+    _compromiso_visible(request, evidencia.compromiso_id)
+    try:
+        archivo = evidencia.archivo.open('rb')
+    except FileNotFoundError:
+        raise Http404('El archivo de la evidencia no está disponible.')
+    return FileResponse(archivo, as_attachment=False, filename=str(evidencia))
