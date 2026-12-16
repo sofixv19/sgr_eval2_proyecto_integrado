@@ -52,6 +52,7 @@ HACER y a la derecha lo que puede CONSULTAR. Cada rol ve solo sus opciones.
                 <a href="{% url 'gestion:agenda' %}" class="btn btn-outline-institucional">Agenda colectiva</a>
                 {% if perfil %}<a href="{% url 'gestion:agenda' %}?responsable={{ perfil.pk }}" class="btn btn-outline-institucional">Mis compromisos</a>{% endif %}
                 <a href="{% url 'organizacion:reconocimientos' %}" class="btn btn-outline-institucional">Felicitaciones</a>
+                <a href="{% url 'movil:inicio' %}" class="btn btn-outline-institucional">App móvil del Tubo</a>
                 {% elif rol_usuario == "Delegado" %}
                 <a href="{% url 'gestion:listado' %}" class="btn btn-outline-institucional">Actividades</a>
                 <a href="{% url 'gestion:agenda' %}" class="btn btn-outline-institucional">Agenda colectiva</a>
@@ -61,6 +62,7 @@ HACER y a la derecha lo que puede CONSULTAR. Cada rol ve solo sus opciones.
                 <a href="{% url 'organizacion:ausencias' %}" class="btn btn-outline-institucional">Ausencias</a>
                 <a href="{% url 'delegaciones:organizaciones' %}" class="btn btn-outline-institucional">Organizaciones</a>
                 <a href="{% url 'gestion:exportar_actividades' %}" class="btn btn-outline-institucional">Descargar Excel</a>
+                <a href="{% url 'movil:inicio' %}" class="btn btn-outline-institucional">App móvil del Tubo</a>
                 {% else %}
                 <a href="{% url 'delegaciones:listado' %}" class="btn btn-outline-institucional">Delegaciones</a>
                 <a href="{% url 'organizacion:listado' %}" class="btn btn-outline-institucional">{% if rol_usuario == "Coordinador" %}Delegados{% else %}Funcionarios{% endif %}</a>
@@ -68,8 +70,8 @@ HACER y a la derecha lo que puede CONSULTAR. Cada rol ve solo sus opciones.
                 <a href="{% url 'gestion:agenda' %}" class="btn btn-outline-institucional">Agenda colectiva</a>
                 <a href="{% url 'organizacion:periodos' %}" class="btn btn-outline-institucional">Períodos</a>
                 <a href="{% url 'delegaciones:organizaciones' %}" class="btn btn-outline-institucional">Organizaciones</a>
-                {% if rol_usuario != "Coordinador" %}<a href="{% url 'organizacion:metas' %}" class="btn btn-outline-institucional">Metas</a>
-                <a href="{% url 'organizacion:cargos' %}" class="btn btn-outline-institucional">Cargos</a>{% endif %}
+                <a href="{% url 'organizacion:metas' %}" class="btn btn-outline-institucional">Metas</a>
+                {% if rol_usuario != "Coordinador" %}<a href="{% url 'organizacion:cargos' %}" class="btn btn-outline-institucional">Cargos</a>{% endif %}
                 <a href="{% url 'comun:auditoria' %}" class="btn btn-outline-institucional">Auditoría</a>
                 {% endif %}
             </div>

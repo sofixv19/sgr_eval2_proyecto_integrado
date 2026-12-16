@@ -1,7 +1,7 @@
 from django.contrib import admin, messages
 from django.utils import timezone
 
-from .models import Actividad, Categoria, Evidencia
+from .models import Actividad, Categoria, Evidencia, EvidenciaCompromiso
 
 
 @admin.register(Categoria)
@@ -93,3 +93,12 @@ class ActividadAdmin(admin.ModelAdmin):
                 f'{sin_delegado} actividad(es) no se validaron: primero asigna un "Validado por" con rol Delegado.',
                 messages.WARNING,
             )
+
+
+@admin.register(EvidenciaCompromiso)
+class EvidenciaCompromisoAdmin(admin.ModelAdmin):
+    """v3.2: evidencias de los compromisos del Tubo (web y app móvil)."""
+    list_display = ('compromiso', 'archivo', 'origen', 'subida_por', 'fecha_carga')
+    list_filter = ('origen',)
+    search_fields = ('compromiso__codigo', 'descripcion')
+    raw_id_fields = ('compromiso',)

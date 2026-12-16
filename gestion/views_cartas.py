@@ -8,10 +8,12 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import PermissionDenied
-from django.db.models import Q
+from django.db.models import Q, Value
+from django.db.models.functions import Replace
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.dateparse import parse_date
 
+from comun.vistas import paginar
 from cuentas.perfiles import ADMINISTRADOR, DELEGADO, filtrar_por_delegacion, perfil_de, rol_de, ve_todo
 from delegaciones.models import Delegacion
 from organizacion.models import Funcionario
@@ -54,16 +56,20 @@ def cartas(request):
             filtros[campo] = fecha.isoformat()
     texto = request.GET.get('q', '').strip()
     if texto:
-        consulta = consulta.filter(Q(codigo__icontains=texto) | Q(remite__icontains=texto)
-                                   | Q(rut_remite__icontains=texto) | Q(tema__icontains=texto))
+        sin_puntos = texto.replace('.', '')   # v3.1: RUT con o sin puntos
+        consulta = consulta.annotate(rut_plano=Replace('rut_remite', Value('.'), Value(''))).filter(
+            Q(codigo__icontains=texto) | Q(remite__icontains=texto) | Q(rut_remite__icontains=texto)
+            | Q(rut_plano__icontains=sin_puntos) | Q(tema__icontains=texto))
         filtros['q'] = texto
-    lista = list(consulta)
+    # v3.1: 50 por página; el rol y el perfil se leen una sola vez por petición.
+    pagina, parametros = paginar(request, consulta)
+    lista = list(pagina.object_list)
     for carta in lista:
         carta.modificable = puede_modificar_carta(request.user, carta)
     base = filtrar_por_delegacion(request.user, Carta.objects.all())
     return render(request, 'gestion/cartas.html', {
         'titulo_pagina': 'Tubo de cartas',
-        'cartas': lista,
+        'cartas': lista, 'pagina': pagina, 'parametros': parametros, 'total': pagina.paginator.count,
         'filtros': filtros,
         'estados': Carta.Estado.choices,
         'encargados': Funcionario.objects.filter(pk__in=base.values('encargado_id')).order_by('nombre'),

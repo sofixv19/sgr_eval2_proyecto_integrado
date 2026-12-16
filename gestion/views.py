@@ -14,7 +14,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.dateparse import parse_date
 
-from comun.vistas import MantenedorCrear, MantenedorEditar, MantenedorEliminar, MantenedorListado
+from comun.vistas import MantenedorCrear, MantenedorEditar, MantenedorEliminar, MantenedorListado, paginar
 from cuentas.perfiles import (
     ADMINISTRADOR, DELEGADO, FUNCIONARIO, es_delegado_de, filtrar_actividades, perfil_de, rol_de, ve_todo,
 )
@@ -26,6 +26,7 @@ from .forms import (
     ingresos_de_hoy,
 )
 from .models import Actividad, Categoria, Compromiso, Evidencia
+from .services import ingresar_al_tubo
 
 
 def _actividad_visible(request, actividad_id):
@@ -104,9 +105,11 @@ def listado(request):
 
     rol = rol_de(request.user)
     titulos = {FUNCIONARIO: 'Mis actividades', DELEGADO: 'Actividades de mi delegación'}
+    # v3.1: 50 por página (con miles de registros la página pesaba decenas de MB).
+    pagina, parametros = paginar(request, actividades.annotate(total_evidencias=Count('evidencias')))
     contexto = {
         'titulo_pagina': titulos.get(rol, 'Actividades registradas'),
-        'actividades': actividades.annotate(total_evidencias=Count('evidencias')),
+        'actividades': pagina.object_list, 'pagina': pagina, 'parametros': parametros,
         'estados': Actividad.Estado.values,
         'estados_validacion': Actividad.EstadoValidacion.choices,
         'clases': Actividad.Clase.choices,
@@ -268,7 +271,10 @@ def _registrar(request, form_class, titulo):
             messages.success(request, mensaje)
             if form.cleaned_data.get('ingresar_al_tubo') and not compromiso:
                 # v3.0: el registro puede ingresar (o no) al Tubo de seguimiento.
-                return redirect(f"{reverse('gestion:compromiso_crear')}?actividad={actividad.id}")
+                # v3.1: el compromiso se crea de inmediato, sin un segundo formulario.
+                nuevo = ingresar_al_tubo(actividad, form.cleaned_data.get('fecha_tubo'), request.user)
+                messages.success(request, f'También quedó en el Tubo como {nuevo.codigo}, con fecha comprometida '
+                                          f'{nuevo.fecha_compromiso:%d/%m/%Y}.')
             return redirect('gestion:detalle', actividad_id=actividad.id)
     else:
         form = form_class(initial=inicial, funcionario=funcionario, elegir_funcionario=es_admin)

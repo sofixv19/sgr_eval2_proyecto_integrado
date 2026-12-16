@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     'organizacion',
     'gestion',
     'territorio',   # v3.0: territorios, vecinos, JJVV, hitos, tipos de atención
+    'movil',        # v3.2: SGR Móvil (app instalable del Tubo de compromisos)
 ]
 
 MIDDLEWARE = [
@@ -180,7 +181,7 @@ SGR_LOGIN_MINUTOS_BLOQUEO = config('SGR_LOGIN_MINUTOS_BLOQUEO', default=15, cast
 
 # Versión del sistema (ver CHANGELOG.md). 1.x = requerimientos de la Guía SGR;
 # 2.0 = Nuevos requerimientos de octubre 2026.
-SGR_VERSION = '3.0'
+SGR_VERSION = '3.2.0'
 
 # Reglas de negocio parametrizables (Guía SGR, sección 13.1)
 SGR_TOPE_CUMPLIMIENTO = config('SGR_TOPE_CUMPLIMIENTO', default=150, cast=int)   # % máximo del colaborador

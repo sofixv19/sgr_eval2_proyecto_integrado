@@ -96,3 +96,10 @@ por pruebas automatizadas reales (ver `TESTING.md`).
 **Estructura del repositorio:** una carpeta por app (modelos, formularios, vistas, plantillas y pruebas), `sgr_evaluacion/` (configuración), `templates/` y `static/` (interfaz, Bootstrap 5, Chart.js y `js/sgr.js`), `docs/` (diagramas y protocolo de pruebas) y los documentos `.md` de la raíz.
 
 **Perfiles de acceso:** Funcionario, Delegado, Coordinador, Administrador y Verificador (ver `SEGURIDAD.md`).
+
+
+## Versión 3.2 — app móvil
+
+- Nueva aplicación Django **`movil`** (`/movil/`): vistas para teléfono del Tubo de compromisos (lista, ficha con avance y evidencias, nuevo compromiso), manifiesto `/movil/manifest.webmanifest` y *service worker* `/movil/sw.js` (alcance `/movil/`).
+- Es una **PWA** sobre el mismo backend: reutiliza los modelos, formularios, permisos (`filtrar_compromisos`, `_puede_actualizar`) y la auditoría del sitio. No hay API aparte ni base de datos en el teléfono.
+- Modelo nuevo `EvidenciaCompromiso` (1 compromiso → N evidencias) con origen web/móvil; el servicio `adjuntar_evidencia_compromiso` valida el archivo y deja la carga en `CambioCompromiso` (historial).

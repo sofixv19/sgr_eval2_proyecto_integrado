@@ -1,0 +1,96 @@
+{% extends "movil/base_movil.html" %}
+{% block titulo %}{{ compromiso.codigo }} · SGR Móvil{% endblock %}
+{% block cabecera %}
+<a href="{% url 'movil:inicio' %}" class="movil-volver" aria-label="Volver a la lista">&larr;</a>
+<div class="movil-marca"><div><div class="movil-titulo">{{ compromiso.codigo }}</div><div class="movil-sub">{{ compromiso.delegacion }}</div></div></div>
+{% endblock %}
+{% block contenido %}
+{% with sit=compromiso.situacion %}
+<section class="movil-tarjeta movil-borde-{{ sit.0 }}">
+    <div class="movil-item-fila">
+        <span class="movil-estado movil-estado-{{ compromiso.estado|slugify }}">{{ compromiso.estado }}</span>
+        <span class="movil-pill movil-pill-{{ sit.0 }}">{{ sit.1 }}</span>
+    </div>
+    <h1 class="movil-h1">{{ compromiso.solicitante }}</h1>
+    <p class="mb-2">{{ compromiso.descripcion }}</p>
+    <dl class="movil-datos">
+        <div><dt>Responsable</dt><dd>{{ compromiso.responsable.nombre }}</dd></div>
+        <div><dt>Comprometido para</dt><dd><strong>{{ compromiso.fecha_compromiso|date:"d/m/Y" }}</strong></dd></div>
+        <div><dt>Territorio</dt><dd>{{ compromiso.territorio }}</dd></div>
+        <div><dt>Organización</dt><dd>{{ compromiso.organizacion|default:"—" }}</dd></div>
+        {% if compromiso.area_apoyo %}<div><dt>Apoyo</dt><dd>{{ compromiso.area_apoyo }}</dd></div>{% endif %}
+        {% if compromiso.actividad_origen %}<div><dt>Origen</dt><dd>Actividad {{ compromiso.actividad_origen.codigo }}</dd></div>{% endif %}
+    </dl>
+    {% if compromiso.observacion %}<div class="movil-nota"><strong>Último avance:</strong> {{ compromiso.observacion }}</div>{% endif %}
+</section>
+{% endwith %}
+
+{% if evidencia_form %}
+<section class="movil-tarjeta">
+    <h2 class="movil-h2">Adjuntar evidencia</h2>
+    <form method="post" enctype="multipart/form-data" data-form-evidencia data-max-mb="{{ max_mb }}">
+        {% csrf_token %}<input type="hidden" name="accion" value="evidencia">
+        <div class="movil-botones-foto">
+            <label class="movil-boton movil-boton-principal">
+                <span aria-hidden="true">&#128247;</span> Tomar foto
+                <input type="file" name="archivo" accept="image/*" capture="environment" data-archivo hidden>
+            </label>
+            <label class="movil-boton">
+                <span aria-hidden="true">&#128206;</span> Galería o PDF
+                <input type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" data-archivo-alt hidden>
+            </label>
+        </div>
+        <div class="movil-previa" data-previa hidden><img alt="Vista previa de la evidencia" data-previa-img><span data-previa-nombre></span></div>
+        {% for e in evidencia_form.archivo.errors %}<div class="movil-error">{{ e }}</div>{% endfor %}
+        <label class="form-label mt-2" for="id_descripcion">Descripción (opcional)</label>
+        <input type="text" name="descripcion" id="id_descripcion" maxlength="200" class="form-control" placeholder="Ej.: foto del trabajo terminado">
+        <p class="movil-ayuda">JPG, PNG o PDF, hasta {{ max_mb }} MB. Las fotos grandes se achican en el teléfono antes de enviarse.</p>
+        <button type="submit" class="movil-boton movil-boton-principal w-100" data-enviar disabled>Subir evidencia</button>
+    </form>
+</section>
+{% endif %}
+
+<section class="movil-tarjeta">
+    <h2 class="movil-h2">Evidencias ({{ evidencias|length }})</h2>
+    {% if evidencias %}
+    <div class="movil-galeria">
+        {% for ev in evidencias %}
+        <a href="{% url 'gestion:evidencia_compromiso' ev.id %}" target="_blank" rel="noopener" class="movil-evidencia">
+            {% if ev.es_imagen %}<img src="{% url 'gestion:evidencia_compromiso' ev.id %}" alt="Evidencia {{ ev }}" loading="lazy">{% else %}<span class="movil-pdf">PDF</span>{% endif %}
+            <span class="movil-evidencia-pie">{{ ev.descripcion|default:ev }}<br><small>{{ ev.fecha_carga|date:"d/m H:i" }} · {{ ev.get_origen_display }}</small></span>
+        </a>
+        {% endfor %}
+    </div>
+    {% else %}<p class="movil-ayuda mb-0">Todavía no hay evidencias.</p>{% endif %}
+</section>
+
+{% if estado_form %}
+<section class="movil-tarjeta">
+    <h2 class="movil-h2">Registrar avance</h2>
+    <form method="post">
+        {% csrf_token %}<input type="hidden" name="accion" value="estado">
+        <label class="form-label" for="{{ estado_form.estado.id_for_label }}">Nuevo estado</label>
+        {{ estado_form.estado }}
+        <label class="form-label mt-2" for="{{ estado_form.observacion.id_for_label }}">Observación del avance</label>
+        {{ estado_form.observacion }}
+        {% for e in estado_form.observacion.errors %}<div class="movil-error">{{ e }}</div>{% endfor %}
+        <button type="submit" class="movil-boton movil-boton-principal w-100 mt-3">Guardar avance</button>
+    </form>
+</section>
+{% endif %}
+
+<section class="movil-tarjeta">
+    <h2 class="movil-h2">Historial</h2>
+    <ol class="movil-historial">
+        {% for cambio in cambios %}
+        <li>
+            <div class="movil-item-fila"><strong>{{ cambio.campo }}{% if cambio.campo != 'Evidencia' %}: {{ cambio.valor_anterior }} &rarr; {{ cambio.valor_nuevo }}{% endif %}</strong><small>{{ cambio.fecha|date:"d/m H:i" }}</small></div>
+            <div>{{ cambio.observacion }}</div>
+            <small class="text-muted">por {{ cambio.autor.get_full_name|default:cambio.autor.username }}</small>
+        </li>
+        {% empty %}
+        <li>Registrado el {{ compromiso.creado|date:"d/m/Y H:i" }}. Aún no tiene cambios.</li>
+        {% endfor %}
+    </ol>
+</section>
+{% endblock %}

@@ -1,4 +1,4 @@
-/* SGR v3.0 — gráficos del dashboard (Chart.js 4, servido localmente).
+/* SGR v3.1 — gráficos del dashboard (Chart.js 4, servido localmente).
  * Paleta validada (CVD y contraste): serie 1 #A8323D, serie 2 #2F78B4.
  * El semáforo usa los colores de estado y siempre va con texto en la tabla. */
 (function () {
@@ -60,6 +60,22 @@
   barra('g-compromisos', d.compromisos.etiquetas, [{ label: 'Compromisos', data: d.compromisos.valores, backgroundColor: S2 }]);
   barra('g-validacion', d.validacion.etiquetas, [{ label: 'Registros', data: d.validacion.valores, backgroundColor: S1 }],
         { horizontal: true });
+
+  // v3.1: registros por ítem, gestiones sociales por tipo de atención y cartas por estado
+  var cat = d.categorias;
+  if (cat) {
+    barra('g-categorias', cat.etiquetas, [
+      { label: 'Ingresados', data: cat.total, backgroundColor: S1 },
+      { label: 'Aprobados', data: cat.aprobados, backgroundColor: S2 }
+    ], { horizontal: true });
+  }
+  if (d.atencion) {
+    barra('g-atencion', d.atencion.etiquetas, [{ label: 'Gestiones', data: d.atencion.valores, backgroundColor: S2 }],
+          { horizontal: true });
+  }
+  if (d.cartas) {
+    barra('g-cartas', d.cartas.etiquetas, [{ label: 'Cartas', data: d.cartas.valores, backgroundColor: S1 }]);
+  }
 
   var t = d.tendencia, ct = document.getElementById('g-tendencia');
   if (ct) {

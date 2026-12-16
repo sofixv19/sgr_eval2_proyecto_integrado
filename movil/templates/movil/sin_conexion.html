@@ -1,0 +1,13 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#920000"><title>Sin conexión · SGR Móvil</title>
+<link rel="stylesheet" href="{% static 'movil/movil.css' %}"></head>
+<body class="movil movil-centrado">
+<main class="movil-tarjeta text-center">
+    <img src="{% static 'movil/icono-192.png' %}" alt="" width="72" height="72">
+    <h1 class="movil-h1">Sin conexión</h1>
+    <p>El teléfono no tiene internet en este momento. Por seguridad, los datos del Tubo no se guardan en el teléfono.</p>
+    <p>Cuando vuelva la señal, toque el botón.</p>
+    <a href="{% url 'movil:inicio' %}" class="movil-boton movil-boton-principal">Reintentar</a>
+</main>
+</body></html>

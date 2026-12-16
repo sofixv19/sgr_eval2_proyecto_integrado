@@ -96,22 +96,56 @@ class GestionSocialYTuboTests(EscenarioBase):
         self.assertFalse(Actividad.objects.filter(clase=Actividad.Clase.SOCIAL).exists())
 
     def test_cp_gso_003_ingresar_al_tubo_es_opcional(self):
-        """CP-GSO-003: Si se marca 'Ingresar al Tubo', tras guardar se abre el alta del compromiso ligado al registro."""
+        """CP-GSO-003: Si se marca 'Ingresar al Tubo', el compromiso se crea al guardar, ligado al registro (v3.1)."""
+        import datetime
+
+        from gestion.models import Compromiso
         self.entrar(self.luis)
         sin = self.client.post(reverse('gestion:crear_gestion_social'), self._datos_social())
         self.assertIn('/gestion/', sin['Location'])
-        con = self.client.post(reverse('gestion:crear_gestion_social'), self._datos_social(ingresar_al_tubo='on'))
-        self.assertIn(reverse('gestion:compromiso_crear'), con['Location'])
-        self.assertContains(self.client.get(con['Location']), '11.111.111-1')
+        self.assertFalse(Compromiso.objects.exists())
+        con = self.client.post(reverse('gestion:crear_gestion_social'), self._datos_social(ingresar_al_tubo='on'),
+                               follow=True)
+        compromiso = Compromiso.objects.get()
+        registro = compromiso.actividad_origen
+        self.assertEqual((compromiso.rut_solicitante, compromiso.responsable), ('11.111.111-1', self.luis))
+        self.assertEqual(compromiso.fecha_compromiso, registro.fecha + datetime.timedelta(days=7))
+        self.assertContains(con, f'También quedó en el Tubo como {compromiso.codigo}')
+        self.assertContains(self.client.get(reverse('gestion:agenda')), compromiso.codigo)
 
     def test_cp_gso_005_tubo_hereda_territorio_del_vecino(self):
         """CP-GSO-005: Al pasar un registro al Tubo, el compromiso trae el territorio del vecino (DEF-V3-04)."""
+        from gestion.models import Compromiso
         from territorio.models import Territorio
         self.vecina.territorio = Territorio.objects.create(nombre='Villa El Romeral', delegacion=self.rural)
         self.vecina.save()
         self.entrar(self.luis)
-        con = self.client.post(reverse('gestion:crear_gestion_social'), self._datos_social(ingresar_al_tubo='on'))
-        self.assertContains(self.client.get(con['Location']), 'Villa El Romeral')
+        self.client.post(reverse('gestion:crear_gestion_social'), self._datos_social(ingresar_al_tubo='on'))
+        self.assertEqual(Compromiso.objects.get().territorio, 'Villa El Romeral')
+
+    def test_cp_gso_006_actividad_llega_al_tubo_con_fecha(self):
+        """CP-GSO-006: Una actividad marcada para el Tubo aparece en él con la fecha indicada; no acepta una anterior."""
+        import datetime
+
+        from django.utils import timezone
+
+        from gestion.models import Compromiso
+        hoy = timezone.localdate()
+        self.entrar(self.ana)
+        datos = {'fecha': hoy.isoformat(), 'categoria': self.categoria.pk, 'descripcion': 'Poda de árboles',
+                 'contacto': 'María Pérez', 'telefono_contacto': '+56912345678', 'ingresar_al_tubo': 'on'}
+        malo = self.client.post(reverse('gestion:crear'), dict(datos, fecha_tubo=(hoy - datetime.timedelta(days=1))
+                                                               .isoformat()))
+        self.assertContains(malo, 'no puede ser anterior')
+        self.assertFalse(Actividad.objects.exists())
+        fecha = hoy + datetime.timedelta(days=3)
+        self.client.post(reverse('gestion:crear'), dict(datos, fecha_tubo=fecha.isoformat()))
+        compromiso = Compromiso.objects.get()
+        self.assertEqual((compromiso.solicitante, compromiso.fecha_compromiso), ('María Pérez', fecha))
+        self.assertEqual((compromiso.delegacion, compromiso.territorio), (self.rural, self.rural.nombre))
+        # Toda la delegación lo ve en el Tubo.
+        self.entrar(self.luis)
+        self.assertContains(self.client.get(reverse('gestion:agenda')), compromiso.codigo)
 
     def test_cp_gso_004_filtro_y_busqueda_por_rut(self):
         """CP-GSO-004: El listado filtra gestiones sociales y encuentra registros por RUT o nombre del vecino."""
@@ -220,6 +254,30 @@ class DashboardTests(EscenarioBase):
         self.assertEqual(hoy.context['indicadores']['registros'], 1)
         self.assertEqual(validadas.context['indicadores']['registros'], 0)
 
+    def test_cp_das_004_detalle_por_funcionario_y_tubo(self):
+        """CP-DAS-004: El dashboard detalla por funcionario (pendientes, último registro, Tubo) y por delegación (v3.1)."""
+        from gestion.models import Compromiso
+        self._actividad(self.ana)
+        self._actividad(self.ana, fecha=HOY_MENOS(2))
+        Compromiso.objects.create(delegacion=self.rural, solicitante='Junta Algarrobito', territorio='Algarrobito',
+                                  descripcion='Luminarias', responsable=self.ana,
+                                  fecha_compromiso=HOY_MENOS(1))
+        self.entrar(self.delegado_rural)
+        r = self.client.get(reverse('gestion:dashboard'))
+        fila = next(f for f in r.context['detalle'] if f['resultado'].funcionario == self.ana)
+        self.assertEqual((fila['total'], fila['pendientes'], fila['abiertos'], fila['vencidos']), (2, 2, 1, 1))
+        self.assertEqual(fila['ultimo'], HOY_MENOS(0))
+        self.assertEqual(r.context['indicadores']['vencidos'], 1)
+        self.assertEqual(r.context['resumen_delegaciones'], [])   # el Delegado no compara delegaciones
+        for texto in ('Detalle por funcionario', 'Registros por ítem', 'Compromisos que requieren atención',
+                      'Últimos registros'):
+            self.assertContains(r, texto)
+        self.entrar(self.coordinador)
+        resumen = self.client.get(reverse('gestion:dashboard')).context['resumen_delegaciones']
+        rural = next(d for d in resumen if d['delegacion'] == self.rural)
+        self.assertEqual((rural['total'], rural['vencidos']), (2, 1))
+        self.assertIn(rural["color"], ("verde", "ambar", "rojo", "gris"))
+
 
 def HOY_MENOS(dias):
     import datetime
@@ -253,3 +311,59 @@ class RespaldoTests(EscenarioBase):
         from django.core.management.base import CommandError
         with self.assertRaises(CommandError):
             call_command('restaurar', 'no_existe.zip')
+
+
+class CodigosConcurrentesTests(EscenarioBase):
+
+    def test_cp_cod_004_codigo_correlativo_sin_choques(self):
+        """CP-COD-004: El correlativo sigue después de 9999 y, si dos guardan a la vez, reintenta sin perder (v3.1)."""
+        from unittest import mock
+
+        from gestion import models as m
+        a = self._actividad(self.ana)
+        a.codigo = 'TR-9999'
+        a.save(update_fields=['codigo'])
+        self.assertEqual(self._actividad(self.ana).codigo, 'TR-10000')
+        # Simula el choque: la primera vez el generador entrega un código que ya existe.
+        reales = m.siguiente_correlativo
+        llamadas = []
+
+        def con_choque(modelo, prefijo):
+            llamadas.append(prefijo)
+            return 'TR-9999' if len(llamadas) == 1 else reales(modelo, prefijo)
+        with mock.patch.object(m, 'siguiente_correlativo', con_choque):
+            nueva = self._actividad(self.ana)
+        self.assertEqual((nueva.codigo, len(llamadas)), ('TR-10001', 2))
+
+
+class ListasLargasTests(EscenarioBase):
+
+    def test_cp_fil_002_listas_en_paginas_y_busqueda_en_todo(self):
+        """CP-FIL-002: Las listas largas se muestran de a 50 conservando filtros, y la búsqueda del Tubo
+        encuentra el RUT con o sin puntos en todos los registros, no solo en la página (v3.1)."""
+        import datetime
+
+        from django.utils import timezone
+
+        from gestion.models import Compromiso
+        for _ in range(55):
+            self._actividad(self.ana)
+        self.entrar(self.delegado_rural)
+        uno = self.client.get(reverse('gestion:listado'))
+        self.assertEqual((len(uno.context['actividades']), uno.context['total']), (50, 55))
+        self.assertContains(uno, 'Página 1 de 2')
+        dos = self.client.get(reverse('gestion:listado'), {'pagina': 2, 'validacion': 'Pendiente'})
+        self.assertEqual(len(dos.context['actividades']), 5)
+        self.assertContains(dos, 'validacion=Pendiente&amp;pagina=1')
+        hoy = timezone.localdate()
+        for i in range(60):
+            Compromiso.objects.create(delegacion=self.rural, solicitante=f'Vecino {i}', territorio='Sector',
+                                      descripcion='Revisión', responsable=self.ana,
+                                      rut_solicitante='9.100.100-4' if i == 59 else '',
+                                      fecha_compromiso=hoy + datetime.timedelta(days=i))
+        agenda = self.client.get(reverse('gestion:agenda'))
+        self.assertEqual((len(agenda.context['compromisos']), agenda.context['total']), (50, 60))
+        self.assertEqual(sum(f['total'] for f in agenda.context['resumen']), 60)
+        for texto in ('9100100', '9.100.100'):
+            encontrado = self.client.get(reverse('gestion:agenda'), {'q': texto})
+            self.assertEqual([c.solicitante for c in encontrado.context['compromisos']], ['Vecino 59'])

@@ -37,7 +37,12 @@ def rol_de(usuario):
         return None
     if usuario.is_superuser:
         return ADMINISTRADOR
-    grupos = set(usuario.groups.values_list('name', flat=True))
+    # v3.1: se recuerda durante la petición (antes se consultaba la base cada
+    # vez, por ejemplo una vez por fila en el Tubo de cartas).
+    grupos = getattr(usuario, '_sgr_grupos', None)
+    if grupos is None:
+        grupos = frozenset(usuario.groups.values_list('name', flat=True))
+        usuario._sgr_grupos = grupos
     for rol in ORDEN_ROLES:
         if rol in grupos:
             return rol
@@ -162,7 +167,12 @@ def sincronizar_cuenta(funcionario, clave=None, temporal=True):
     usuario = funcionario.usuario
     clave_generada = None
     if usuario is None:
-        usuario = User(username=_nombre_usuario_libre(funcionario.email.split('@')[0]))
+        # v3.0.1 (INC-17): si la persona tuvo una cuenta que quedó desactivada al
+        # eliminar su ficha, se reutiliza (mismo usuario) en vez de crear otra.
+        usuario = User.objects.filter(email__iexact=funcionario.email, is_active=False, is_superuser=False,
+                                      funcionario__isnull=True).first()
+        if usuario is None:
+            usuario = User(username=_nombre_usuario_libre(funcionario.email.split('@')[0]))
         clave_generada = clave or generar_clave()
         usuario.set_password(clave_generada)
     elif clave:

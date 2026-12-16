@@ -7,7 +7,7 @@
 <p class="text-uppercase small eyebrow mb-2">Mantenedor de tabla maestra</p>
 <h1 class="h2 mb-1">{{ nombre_plural|capfirst }}</h1>
 <p class="text-muted mb-4">
-    {{ object_list|length }} registro(s){% if query %} que coinciden con «{{ query }}»{% endif %}.
+    {{ total_registros }} registro(s){% if query %} que coinciden con «{{ query }}»{% endif %}.
     {% if descripcion %}{{ descripcion }}{% endif %}
 </p>
 
@@ -50,5 +50,6 @@
             </tbody>
         </table>
     </div>
+    {% include "includes/paginacion.html" %}
 </div>
 {% endblock %}

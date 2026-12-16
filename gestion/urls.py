@@ -18,6 +18,8 @@ urlpatterns = [
     path('agenda/<int:pk>/', views_agenda.compromiso_detalle, name='compromiso_detalle'),
     path('agenda/<int:pk>/editar/', views_agenda.compromiso_editar, name='compromiso_editar'),
     path('agenda/<int:pk>/eliminar/', views_agenda.compromiso_eliminar, name='compromiso_eliminar'),
+    path('agenda/evidencias/<int:evidencia_id>/', views_agenda.evidencia_compromiso,
+         name='evidencia_compromiso'),   # v3.2
     # Versión 3.0: dashboard con gráficos y Tubo de cartas
     path('dashboard/', dashboard.dashboard, name='dashboard'),
     path('cartas/', views_cartas.cartas, name='cartas'),

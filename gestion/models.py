@@ -16,12 +16,44 @@ import os
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import models, transaction
+from django.db import IntegrityError, models, transaction
+from django.db.models.functions import Length
 from django.urls import reverse
 from django.utils import timezone
 
 from delegaciones.models import Delegacion
 from organizacion.models import Funcionario
+
+
+def siguiente_correlativo(modelo, prefijo):
+    """Siguiente código correlativo (TR-0001, AC-0002, TC-0003...).
+
+    v3.1: el número más alto se pide a la base de datos (ordenando por largo y
+    luego por texto), en vez de leer todos los códigos; así el tiempo no crece
+    con la cantidad de registros.
+    """
+    ultimos = (modelo.objects.filter(codigo__startswith=prefijo).annotate(largo=Length('codigo'))
+               .order_by('-largo', '-codigo').values_list('codigo', flat=True)[:20])
+    for codigo in ultimos:
+        resto = codigo[len(prefijo):]
+        if resto.isdigit():
+            return f'{prefijo}{int(resto) + 1:04d}'
+    return f'{prefijo}0001'
+
+
+def guardar_con_codigo(instancia, prefijo, guardar, *args, **kwargs):
+    """Guarda asignando el código; si dos personas guardan al mismo tiempo y
+    reciben el mismo número, la base lo rechaza (código único) y se reintenta
+    con el siguiente (RF-034: trabajo simultáneo sin perder registros)."""
+    for intento in range(5):
+        instancia.codigo = siguiente_correlativo(type(instancia), prefijo)
+        try:
+            with transaction.atomic():
+                return guardar(*args, **kwargs)
+        except IntegrityError:
+            instancia.codigo = ''
+            if intento == 4:
+                raise
 
 
 class Categoria(models.Model):
@@ -196,13 +228,7 @@ class Actividad(models.Model):
     def siguiente_codigo(sigla):
         """Siguiente código correlativo para un área: TR-0001, TR-0002, ...
         (RF-011: dos actividades nunca reciben el mismo código)."""
-        prefijo = f'{sigla}-'
-        numeros = []
-        for codigo in Actividad.objects.filter(codigo__startswith=prefijo).values_list('codigo', flat=True):
-            resto = codigo[len(prefijo):]
-            if resto.isdigit():
-                numeros.append(int(resto))
-        return f'{prefijo}{(max(numeros) + 1) if numeros else 1:04d}'
+        return siguiente_correlativo(Actividad, f'{sigla}-')
 
     # ------------------------------------------------------------ puntaje
     def motivos_sin_puntaje(self):
@@ -244,9 +270,7 @@ class Actividad(models.Model):
                 sigla = 'GS'
             elif self.funcionario_id:
                 sigla = self.funcionario.cargo.area or 'AD'
-            with transaction.atomic():
-                self.codigo = self.siguiente_codigo(sigla)
-                return super().save(*args, **kwargs)
+            return guardar_con_codigo(self, f'{sigla}-', super().save, *args, **kwargs)
         return super().save(*args, **kwargs)
 
     def __str__(self):
@@ -459,11 +483,7 @@ class Compromiso(models.Model):
 
     def save(self, *args, **kwargs):
         if not self.codigo:
-            with transaction.atomic():
-                numeros = [int(c[3:]) for c in Compromiso.objects.filter(codigo__startswith='AC-')
-                           .values_list('codigo', flat=True) if c[3:].isdigit()]
-                self.codigo = f'AC-{(max(numeros) + 1) if numeros else 1:04d}'
-                return super().save(*args, **kwargs)
+            return guardar_con_codigo(self, 'AC-', super().save, *args, **kwargs)
         return super().save(*args, **kwargs)
 
     # ------------------------------------------------------------ plazos (RF-019)
@@ -562,6 +582,68 @@ class CambioCompromiso(models.Model):
         return f'{self.compromiso.codigo}: {self.campo} {self.valor_anterior} → {self.valor_nuevo}'
 
 
+# ---------------------------------------------------------------------------
+# v3.2 (Guía PI Ev. 4): evidencias de los compromisos del Tubo, que se pueden
+# adjuntar desde la aplicación móvil (fotografía tomada con la cámara).
+# ---------------------------------------------------------------------------
+FIRMAS_EVIDENCIA = {
+    '.jpg': (b'\xff\xd8\xff',), '.jpeg': (b'\xff\xd8\xff',),
+    '.png': (b'\x89PNG\r\n\x1a\n',), '.pdf': (b'%PDF',),
+}
+
+
+def validar_contenido_evidencia(archivo):
+    """Además de la extensión, revisa los primeros bytes del archivo: una
+    "foto.jpg" que en realidad es un ejecutable se rechaza (OWASP A06/A08)."""
+    validar_archivo_evidencia(archivo)
+    extension = os.path.splitext(archivo.name)[1].lower()
+    posicion = archivo.tell() if hasattr(archivo, 'tell') else 0
+    archivo.seek(0)
+    cabecera = archivo.read(8)
+    archivo.seek(posicion)
+    if not any(cabecera.startswith(firma) for firma in FIRMAS_EVIDENCIA[extension]):
+        raise ValidationError('El contenido del archivo no corresponde a una imagen JPG/PNG ni a un PDF.')
+
+
+def ruta_evidencia_compromiso(instancia, nombre_archivo):
+    extension = os.path.splitext(nombre_archivo)[1].lower()
+    numero = instancia.compromiso.evidencias.count() + 1
+    return f'evidencias/compromisos/{instancia.compromiso.codigo}_{numero}{extension}'
+
+
+class EvidenciaCompromiso(models.Model):
+    """Fotografía o documento que respalda el avance o el cierre de un
+    compromiso del Tubo. La sube el responsable o su Delegado."""
+
+    class Origen(models.TextChoices):
+        WEB = 'web', 'Sitio web'
+        MOVIL = 'movil', 'Aplicación móvil'
+
+    compromiso = models.ForeignKey(Compromiso, on_delete=models.CASCADE, related_name='evidencias',
+                                   verbose_name='Compromiso')
+    archivo = models.FileField('Archivo', upload_to=ruta_evidencia_compromiso,
+                               validators=[validar_contenido_evidencia])
+    descripcion = models.CharField('Descripción', max_length=200, blank=True)
+    origen = models.CharField('Subida desde', max_length=5, choices=Origen.choices, default=Origen.WEB)
+    subida_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='evidencias_compromisos', verbose_name='Subida por',
+    )
+    fecha_carga = models.DateTimeField('Fecha de carga', default=timezone.now)
+
+    class Meta:
+        verbose_name = 'Evidencia de compromiso'
+        verbose_name_plural = 'Evidencias de compromisos'
+        ordering = ['fecha_carga']
+
+    def __str__(self):
+        return os.path.basename(self.archivo.name)
+
+    @property
+    def es_imagen(self):
+        return os.path.splitext(self.archivo.name)[1].lower() in ('.jpg', '.jpeg', '.png')
+
+
 class Carta(models.Model):
     """v3.0 (Guía PI Ev. 3): Tubo de cartas. Seguimiento de las cartas que
     llegan a la delegación (pestaña TUBO CARTAS de la matriz del cliente)."""
@@ -604,11 +686,7 @@ class Carta(models.Model):
             from comun.validadores import normalizar_rut
             self.rut_remite = normalizar_rut(self.rut_remite)
         if not self.codigo:
-            with transaction.atomic():
-                numeros = [int(c[3:]) for c in Carta.objects.filter(codigo__startswith='TC-')
-                           .values_list('codigo', flat=True) if c[3:].isdigit()]
-                self.codigo = f'TC-{(max(numeros) + 1) if numeros else 1:04d}'
-                return super().save(*args, **kwargs)
+            return guardar_con_codigo(self, 'TC-', super().save, *args, **kwargs)
         return super().save(*args, **kwargs)
 
     @property
